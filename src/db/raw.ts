@@ -169,7 +169,7 @@ export const OTHER = 3;
 export function columnKinds(table: SQLiteTable): { key: string; name: string; kind: number }[] {
   return Object.entries(getTableColumns(table)).map(([key, col]) => {
     const c = col as SQLiteColumn;
-    const kind = c.columnType === 'SQLiteBoolean' ? BOOL : c.dataType === 'json' ? JSON_ : c.columnType === 'SQLiteInteger' || c.columnType === 'SQLiteText' ? PLAIN : OTHER;
+    const kind = c.columnType === 'SQLiteBoolean' ? BOOL : c.dataType === 'json' ? JSON_ : c.columnType === 'SQLiteInteger' || c.columnType === 'SQLiteText' || c.columnType === 'SQLiteReal' ? PLAIN : OTHER;
     return { key, name: c.name, kind };
   });
 }
