@@ -16,10 +16,10 @@
 ## Bước 2 — Mockup Hi-Fi (Phương vẽ ở Claude Design) ∥ Claude làm phần không giao diện
 - [x] Báo Phương product.md xong → mở làn 2A khung, rồi 2B / 2C / 2D (PLAN.md)
 - [ ] 2B: Phương duyệt trang xem trước 48 mẫu SVG
-- [ ] Nhận mockup: chép `design/<tên>/` (offline + tokens + logo), đối chiếu đủ màn product.md, ghi chỗ lệch
+- [x] Nhận mockup: chép `design/<tên>/` (offline + tokens + logo), đối chiếu đủ màn product.md, ghi chỗ lệch (3ca3b31; Q1–Q4 Phương chốt 8/12)
 
 ## Bước 3 — Làm app theo mockup
-- [ ] Khung theo stack (Expo 58, đủ thư viện, l10n, jest, lint, metro cacheStores, iOS CI, route) — làn 2A
+- [x] Khung theo stack (Expo 58, đủ thư viện, l10n, jest, lint, metro cacheStores, iOS CI, route) — làn 2A (b0bef7f…88e29cf: check xanh 46 test, 21 route trên máy ảo, iOS CI xanh)
 - [ ] Kho mẫu: bộ sinh SVG + 48 mẫu + catalog.json + test catalog §8 — làn 2B
 - [ ] Dữ liệu & logic: DB, repos, lọc/tìm/dịp, biến đổi overlay, trace_state, sao lưu + unit test — làn 2C
 - [ ] Lõi camera: vision-camera + Skia overlay, snapshot, shader ảnh → nét, module henna-timelapse (Kotlin + Swift) — làn 2D
