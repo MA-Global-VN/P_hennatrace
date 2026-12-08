@@ -24,6 +24,7 @@ import { DesignOverlay, type DesignSource } from '@/overlay/DesignOverlay';
 import { fitTransform, snapRotation, type OverlayTransform, type Size } from '@/overlay/math';
 import { composeMockSvg, LINE_COLORS, MOCK_STEP_COUNT, MOCK_VIEWBOX, PREV_STEP_OPACITY, type LineColorName } from '@/overlay/mockDesign';
 import { useOverlayGestures } from '@/overlay/useOverlayGestures';
+import { HennaTimelapse } from '../../modules/henna-timelapse';
 import { canStartTimelapse, cleanupOrphanFrames, useTimelapse } from '@/timelapse/useTimelapse';
 import { formatClock, OUTPUT_LONG_SIDE, type IntervalSeconds } from '@/timelapse/recorder';
 
@@ -314,11 +315,65 @@ function Bench() {
     return () => sub.remove();
   }, [player, videoUri]);
 
+  /**
+   * `?auto=2`: encode time of a 10-minute timelapse at 1 s = 600 frames, without recording 10 minutes on a shared
+   * phone: 20 real preview frames (0.5 s apart), each copied 30×, then the native encoder on all 600.
+   */
+  const encode10Minutes = useCallback(async () => {
+    await new Promise((r) => setTimeout(r, 2000));
+    const native = HennaTimelapse;
+    const c = camera.current;
+    if (!native || !c) return log('auto2 unavailable');
+    const dir = new Directory(Paths.cache, 'tl600');
+    if (dir.exists) dir.delete();
+    dir.create({ intermediates: true });
+    const real: string[] = [];
+    for (let i = 0; i < 20; i++) {
+      const f = new File(dir, `real-${i}.jpg`);
+      const t0 = performance.now();
+      await c.takeFrame({ path: f.uri, longSide: OUTPUT_LONG_SIDE });
+      frameMs.current.push(performance.now() - t0);
+      real.push(f.uri);
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    log('auto2 capture', frameStats());
+    const paths: string[] = [];
+    for (let i = 0; i < 600; i++) {
+      const dst = new File(dir, `f-${String(i).padStart(6, '0')}.jpg`);
+      new File(real[Math.floor(i / 30)]!).copy(dst);
+      paths.push(dst.uri);
+    }
+    const marks = new Set<number>();
+    const sub = native.addListener('onProgress', (e) => {
+      const q = Math.floor(e.progress * 4);
+      if (!marks.has(q)) {
+        marks.add(q);
+        log(`auto2 progress ${Math.round(e.progress * 100)}% at ${Math.round(performance.now() - t1)}ms`);
+      }
+    });
+    const out = new File(Paths.cache, 'tl600.mp4');
+    const t1 = performance.now();
+    try {
+      const r = await native.encode(paths, out.uri, 30, OUTPUT_LONG_SIDE);
+      log('auto2 encode 600 frames', `${Math.round(performance.now() - t1)}ms`, JSON.stringify(r), `${Math.round((out.size ?? 0) / 1024)}KB`);
+    } catch (e) {
+      log('auto2 encode failed', String(e));
+    } finally {
+      sub.remove();
+      dir.delete();
+    }
+    log('auto done');
+  }, [frameStats]);
+
   // Self-test for the emulator / A13 (no touches needed).
   const autoRan = useRef(false);
   useEffect(() => {
-    if (auto !== '1' || autoRan.current || access !== 'granted' || status !== 'running' || !tl.recorder) return;
+    if ((auto !== '1' && auto !== '2') || autoRan.current || access !== 'granted' || status !== 'running' || !tl.recorder) return;
     autoRan.current = true;
+    if (auto === '2') {
+      void encode10Minutes();
+      return;
+    }
     void (async () => {
       await new Promise((r) => setTimeout(r, 1500));
       log('auto start caps', JSON.stringify(caps));
@@ -341,7 +396,7 @@ function Bench() {
       await runLineArt();
       log('auto done');
     })();
-  }, [auto, access, status, tl.recorder, caps, takePhoto, burnIn, runLineArt, frameStats]);
+  }, [auto, access, status, tl.recorder, caps, takePhoto, burnIn, runLineArt, frameStats, encode10Minutes]);
 
   const toggleLock = () => {
     const v = !lockedUi;
