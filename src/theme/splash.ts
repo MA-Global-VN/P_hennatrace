@@ -1,0 +1,30 @@
+import * as SplashScreen from 'expo-splash-screen';
+
+/**
+ * The native splash (app.json expo-splash-screen: lotus hand on henna #9A4A1C) stays up until the fonts are loaded and
+ * the first screen has laid out — no flash of system font or empty window. `keepSplash()` once at module level of
+ * app/_layout.tsx; `hideSplash()` from the root's first layout (AppRoot does it). Both are idempotent and never throw.
+ */
+let kept = false;
+let hidden = false;
+
+export function keepSplash(): void {
+  if (kept) return;
+  kept = true;
+  SplashScreen.preventAutoHideAsync().catch(() => {});
+}
+
+export function hideSplash(): void {
+  if (hidden) return;
+  hidden = true;
+  SplashScreen.hideAsync().catch(() => {});
+}
+
+/** Never more than this on the splash, whatever is still loading (mockup: splash ≤ 1 s on a warm start). */
+export const SPLASH_MAX_MS = 4000;
+
+/** Tests only. */
+export function resetSplash(): void {
+  kept = false;
+  hidden = false;
+}
