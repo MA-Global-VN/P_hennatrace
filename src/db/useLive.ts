@@ -6,11 +6,10 @@ import { useContext, useEffect, useReducer, useRef, type DependencyList } from '
 
 import { perfMark } from '@/perf/marks';
 
-/**
- * SQLite tables a live query can depend on (names as in schema.ts). Lane 2C narrows this to the schema's table names
- * once the tables exist (A010: `TableName` from repos/data).
- */
-export type LiveTable = string;
+import type { TableName } from './repos/data';
+
+/** SQLite tables a live query can depend on (names as in schema.ts). */
+export type LiveTable = TableName;
 
 const versions = new Map<string, number>();
 const subs = new Map<string, Set<() => void>>();

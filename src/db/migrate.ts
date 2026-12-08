@@ -20,8 +20,8 @@ export function ensureMigrated(): Promise<void> {
   return running;
 }
 
-/** Tables every screen relies on. Lane 2C lists the schema's tables here (empty until the first migration). */
-export const REQUIRED_TABLES: readonly string[] = [];
+/** Tables every screen relies on (schema.ts). */
+export const REQUIRED_TABLES: readonly string[] = ['user_designs', 'favorites', 'results', 'trace_state', 'settings'];
 
 /**
  * After migrating, the app's own tables must exist. A wrong migration bundle (2026-11-27, A008: a shared Metro cache
