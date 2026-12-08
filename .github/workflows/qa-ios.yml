@@ -7,10 +7,11 @@ name: QA iOS
 # The simulator has NO camera: S-05 Trace shows "Camera is off" there — camera paths are ⏭ on iOS until a device exists.
 # Manual only: a private repo bills macOS minutes x10. Never runs on dev / main pushes.
 # workflow_dispatch needs this file on the default branch (main); until then a run is started by pushing the tested
-# commit to the branch `qa-ios` on purpose (git push origin <commit>:refs/heads/qa-ios).
+# commit to a branch `qa-ios/<lane>` on purpose (git push origin <commit>:refs/heads/qa-ios/<lane>, e.g. qa-ios/2d).
+# Each lane has its own concurrency group, so lanes never cancel each other; a new push on the same lane cancels the old run.
 on:
   push:
-    branches: [qa-ios]
+    branches: ['qa-ios', 'qa-ios/**']
   workflow_dispatch:
     inputs:
       runner:
@@ -21,7 +22,7 @@ on:
         default: 'iPhone 16'
 
 concurrency:
-  group: qa-ios
+  group: qa-ios-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
