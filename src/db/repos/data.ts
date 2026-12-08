@@ -81,6 +81,8 @@ function rowJsonSql(table: (typeof TABLES)[TableName]): string | null {
 export interface DumpJsonOptions {
   /** Settings rows left out (this phone's own): `keys`. */
   skipSettings: readonly string[];
+  /** Leave video results out (backup without "Include videos": their files aren't in it). */
+  skipVideoResults?: boolean;
 }
 
 export type RowCounts = Record<TableName, number>;
@@ -98,7 +100,8 @@ export async function dumpJson(db: AppDb, opts: DumpJsonOptions, as: 'text' | 'b
     const table = TABLES[name];
     const row = rowJsonSql(table);
     if (!row) throw new Error(`dumpJson: ${name} has a column SQLite can't render`);
-    const from = `"${getTableName(table)}"${name === 'settings' ? settingsWhere : ''}`;
+    const where = name === 'settings' ? settingsWhere : name === 'results' && opts.skipVideoResults ? ` where "kind" <> 'video'` : '';
+    const from = `"${getTableName(table)}"${where}`;
     const head = `${parts.length ? ',' : '{'}${JSON.stringify(name)}:[`;
     parts.push(`${sqlString(head)} || coalesce((select group_concat(${row}, ',' order by rowid) from ${from}), '') || ']'`);
     counts.push(`(select count(*) from ${from}) as ${sqlString(name)}`);
