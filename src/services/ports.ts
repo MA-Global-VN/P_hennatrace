@@ -1,0 +1,46 @@
+/**
+ * What the services need from the phone, as plain interfaces: Jest passes fakes (src/services/testing/fakes.ts), the
+ * app passes expo-file-system / expo-image-manipulator (./native/*.ts — never imported by Jest).
+ */
+import type { AppDb } from '@/db/types';
+
+/**
+ * Files of the app, by path RELATIVE to the document directory (`results/r-….jpg`). Synchronous like expo-file-system's
+ * File / Directory API.
+ */
+export interface FileStore {
+  exists(path: string): boolean;
+  /** Bytes, 0 when missing. */
+  size(path: string): number;
+  /** Every file under `dir` (recursive) as relative paths; [] when missing. */
+  list(dir: string): string[];
+  /** Moves a file the app made elsewhere (camera, picker, cache, timelapse encoder) into `path` (folders created). */
+  importFile(fromUri: string, path: string): void;
+  /** Missing is fine. */
+  deleteFile(path: string): void;
+  /** Missing is fine. */
+  deleteDir(path: string): void;
+  /** Absolute file:// uri of a relative path (for Image / Video / share). */
+  uri(path: string): string;
+  /** Free space on the phone (bytes). */
+  freeBytes(): number;
+}
+
+export interface ImageTools {
+  /** 512 px JPEG thumbnail of a photo in the app (relative paths). false = couldn't (the grid shows the photo itself). */
+  makeThumb(fromPath: string, toPath: string, maxEdge: number): Promise<boolean>;
+}
+
+export interface Clock {
+  now(): Date;
+}
+
+/** Everything a service call needs. */
+export interface AppDeps {
+  db: AppDb;
+  files: FileStore;
+  images: ImageTools;
+  clock: Clock;
+  /** A short random token for file names (no two saves collide). */
+  token(): string;
+}
