@@ -1,0 +1,488 @@
+import { Canvas, Image as SkiaImage, ImageFormat, Skia, type SkImage } from '@shopify/react-native-skia';
+import * as Haptics from 'expo-haptics';
+import { Directory, File, Paths } from 'expo-file-system';
+import { Redirect, useLocalSearchParams } from 'expo-router';
+import { useVideoPlayer, VideoView } from 'expo-video';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { GestureDetector } from 'react-native-gesture-handler';
+import {
+  cancelAnimation,
+  Easing,
+  useFrameCallback,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from 'react-native-reanimated';
+
+import { HennaCamera, type CameraCapabilities, type CameraStatus, type HennaCameraHandle, type OverlayBurnIn } from '@/camera/HennaCamera';
+import { useCameraAccess } from '@/camera/useCameraAccess';
+import { nextZoomPreset } from '@/camera/zoom';
+import { loadImage, makeLineArt } from '@/lineart/lineart';
+import { DETAIL_DEFAULT, LINEART_MAX_LONG_SIDE, PREVIEW_LONG_SIDE } from '@/lineart/params';
+import { DesignOverlay, type DesignSource } from '@/overlay/DesignOverlay';
+import { fitTransform, snapRotation, type OverlayTransform, type Size } from '@/overlay/math';
+import { composeMockSvg, LINE_COLORS, MOCK_STEP_COUNT, MOCK_VIEWBOX, PREV_STEP_OPACITY, type LineColorName } from '@/overlay/mockDesign';
+import { useOverlayGestures } from '@/overlay/useOverlayGestures';
+import { canStartTimelapse, cleanupOrphanFrames, useTimelapse } from '@/timelapse/useTimelapse';
+import { formatClock, OUTPUT_LONG_SIDE, type IntervalSeconds } from '@/timelapse/recorder';
+
+/**
+ * Lane 2D dev bench (`__DEV__` only, raw UI): camera + overlay + gestures, photo, timelapse, line art.
+ * Off in release unless built with EXPO_PUBLIC_DEV_BENCH=1. `hennatrace://dev/camera?auto=1` runs a self-test and logs one "[2D] auto …" line per step (logcat ReactNativeJS).
+ */
+
+const COLOR_ORDER: LineColorName[] = ['white', 'black', 'henna', 'red'];
+const TAG = '[2D]';
+
+function log(...a: unknown[]) {
+  console.log(TAG, ...a);
+}
+
+/** Synthetic test photos for line art (no network images): drawn with Skia, saved as JPEG. */
+function makeTestPhotos(): string[] {
+  const dir = new Directory(Paths.cache, 'lineart-test');
+  if (!dir.exists) dir.create({ intermediates: true, idempotent: true });
+  const out: string[] = [];
+  const specs = [
+    { name: 'paper', bg: ['#F4F1EA', '#D9D4C8'], ink: '#111111', w: 1600, h: 2000 },
+    { name: 'skin', bg: ['#E0AC85', '#B98059'], ink: '#6B2E0E', w: 1800, h: 2400 },
+    { name: 'dark', bg: ['#8A5A3C', '#5E3B26'], ink: '#2A120A', w: 1200, h: 1600 },
+  ];
+  for (const s of specs) {
+    const surf = Skia.Surface.Make(s.w, s.h);
+    if (!surf) continue;
+    const c = surf.getCanvas();
+    const bg = Skia.Paint();
+    bg.setShader(
+      Skia.Shader.MakeLinearGradient({ x: 0, y: 0 }, { x: s.w, y: s.h }, [Skia.Color(s.bg[0]!), Skia.Color(s.bg[1]!)], null, 0),
+    );
+    c.drawRect(Skia.XYWHRect(0, 0, s.w, s.h), bg);
+    // grain
+    const grain = Skia.Paint();
+    for (let i = 0; i < 4000; i++) {
+      grain.setColor(Skia.Color(i % 2 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)'));
+      c.drawCircle((i * 7919) % s.w, (i * 104729) % s.h, 1 + (i % 3), grain);
+    }
+    const svg = Skia.SVG.MakeFromString(composeMockSvg('all', { color: s.ink }));
+    if (svg) {
+      c.save();
+      const k = (s.w * 0.8) / MOCK_VIEWBOX.width;
+      c.translate(s.w * 0.1, (s.h - MOCK_VIEWBOX.height * k) / 2);
+      c.scale(k, k);
+      c.drawSvg(svg, MOCK_VIEWBOX.width, MOCK_VIEWBOX.height);
+      c.restore();
+    }
+    surf.flush();
+    const bytes = surf.makeImageSnapshot().encodeToBytes(ImageFormat.JPEG, 90);
+    const f = new File(dir, `${s.name}.jpg`);
+    if (f.exists) f.delete();
+    f.create();
+    f.write(bytes);
+    out.push(f.uri);
+  }
+  return out;
+}
+
+/** Release builds made with EXPO_PUBLIC_DEV_BENCH=1 (inlined at build time) keep the bench — fps on the A13. */
+const BENCH = __DEV__ || process.env.EXPO_PUBLIC_DEV_BENCH === '1';
+
+export default function DevCameraScreen() {
+  if (!BENCH) return <Redirect href="/" />;
+  return <Bench />;
+}
+
+function Bench() {
+  const { auto } = useLocalSearchParams<{ auto?: string }>();
+  const { access, request, openSettings } = useCameraAccess();
+  const camera = useRef<HennaCameraHandle>(null);
+  const [status, setStatus] = useState<string>('—');
+  const [caps, setCaps] = useState<CameraCapabilities | null>(null);
+  const [torch, setTorch] = useState(false);
+  const [zoom, setZoom] = useState(1);
+  const [step, setStep] = useState<number | 'all'>(1);
+  const [colorIdx, setColorIdx] = useState(0);
+  const [opacity, setOpacity] = useState(0.55);
+  const [grid, setGrid] = useState(false);
+  const [lockedUi, setLockedUi] = useState(false);
+  const [burnPhoto, setBurnPhoto] = useState(false);
+  const [burnFrames, setBurnFrames] = useState(false);
+  const [interval, setIntervalS] = useState<IntervalSeconds>(1);
+  const [note, setNote] = useState('');
+  const [fps, setFps] = useState(0);
+  const [animating, setAnimating] = useState(false);
+  const [lineArt, setLineArt] = useState<SkImage | null>(null);
+  const [designFromLineArt, setDesignFromLineArt] = useState(false);
+  const [camKey, setCamKey] = useState(0);
+
+  const lineColor = LINE_COLORS[COLOR_ORDER[colorIdx]!];
+  const design = useMemo<Size>(
+    () => (designFromLineArt && lineArt ? { width: lineArt.width(), height: lineArt.height() } : MOCK_VIEWBOX),
+    [designFromLineArt, lineArt],
+  );
+  const source = useMemo<DesignSource>(
+    () =>
+      designFromLineArt && lineArt
+        ? { kind: 'image', image: lineArt, tint: lineColor }
+        : { kind: 'svg', svg: composeMockSvg(step, { color: lineColor, prevOpacity: PREV_STEP_OPACITY }) },
+    [designFromLineArt, lineArt, step, lineColor],
+  );
+
+  const view = useSharedValue<Size>({ width: 360, height: 640 });
+  const designSV = useSharedValue<Size>(MOCK_VIEWBOX);
+  const transform = useSharedValue<OverlayTransform>(fitTransform({ width: 360, height: 640 }, MOCK_VIEWBOX));
+  const locked = useSharedValue(false);
+  const wobble = useSharedValue(0);
+  const animSV = useSharedValue(false);
+
+  useEffect(() => {
+    designSV.set(design);
+    transform.set(fitTransform(view.get(), design, transform.get().flipH));
+  }, [design, designSV, transform, view]);
+
+  const onViewSize = useCallback(
+    (s: Size) => {
+      view.set(s);
+      transform.set(fitTransform(s, designSV.get(), transform.get().flipH));
+    },
+    [view, transform, designSV],
+  );
+
+  const { gesture, displayRotation } = useOverlayGestures({
+    transform,
+    design: designSV,
+    view,
+    locked,
+    onTap: (x, y) => {
+      void camera.current?.focusAt(x, y).then((ok) => setNote(`focus ${Math.round(x)},${Math.round(y)} ${ok ? 'ok' : 'unsupported'}`));
+    },
+    onLongPress: (x, y) => {
+      void camera.current?.lockAeAf(x, y).then((ok) => setNote(ok ? 'AE/AF LOCK' : 'AE/AF lock unsupported (ignored)'));
+    },
+    onSnap: () => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light),
+    onReset: () => setNote('reset'),
+  });
+
+  // UI-thread frame rate (what the overlay animates on). Logged every 2 s while animating.
+  const frames = useSharedValue(0);
+  const since = useSharedValue(0);
+  const [, setTick] = useState(0);
+  useFrameCallback((f) => {
+    'worklet';
+    if (since.get() === 0) since.set(f.timestamp);
+    frames.set(frames.get() + 1);
+  });
+  useEffect(() => {
+    const id = setInterval(() => {
+      const now = performance.now();
+      const n = frames.get();
+      const t0 = since.get();
+      if (t0 > 0 && n > 0) {
+        const f = (n * 1000) / Math.max(1, now - t0);
+        setFps(f);
+        if (animating) log(`fps ui=${f.toFixed(1)}`);
+      }
+      frames.set(0);
+      since.set(0);
+      setTick((x) => x + 1);
+    }, 2000);
+    return () => clearInterval(id);
+  }, [animating, frames, since]);
+
+  // Stress: continuous pinch+twist-like motion on the UI thread (measures overlay fps over the camera).
+  useEffect(() => {
+    animSV.set(animating);
+    if (!animating) {
+      cancelAnimation(wobble);
+      return;
+    }
+    wobble.set(0);
+    wobble.set(withRepeat(withTiming(1, { duration: 1500, easing: Easing.inOut(Easing.sin) }), -1, true));
+  }, [animating, wobble, animSV]);
+  useFrameCallback(() => {
+    'worklet';
+    if (!animSV.get()) return;
+    const w = wobble.get();
+    const v = view.get();
+    const fit = fitTransform(v, designSV.get());
+    transform.set({ ...fit, scale: fit.scale * (0.8 + 0.6 * w), rotation: -30 + 60 * w, x: fit.x + 40 * (w - 0.5) });
+  });
+
+  const burnIn = useCallback(
+    (): OverlayBurnIn => ({
+      source,
+      design,
+      transform: transform.get(),
+      rotation: snapRotation(transform.get().rotation).rotation,
+      opacity,
+    }),
+    [source, design, transform, opacity],
+  );
+
+  const frameMs = useRef<number[]>([]);
+  const tl = useTimelapse(
+    {
+      captureFrame: async (path) => {
+        const c = camera.current;
+        if (!c) throw new Error('no camera');
+        const t0 = performance.now();
+        await c.takeFrame({ path, longSide: OUTPUT_LONG_SIDE, overlay: burnFrames ? burnIn() : undefined });
+        frameMs.current.push(performance.now() - t0);
+      },
+    },
+    interval,
+  );
+
+  useEffect(() => {
+    log('orphan frame folders cleaned:', cleanupOrphanFrames());
+  }, []);
+
+  const takePhoto = useCallback(async () => {
+    const t0 = Date.now();
+    try {
+      const r = await camera.current!.takePhoto({ overlay: burnPhoto ? burnIn() : undefined });
+      const kb = Math.round((new File(r.uri).size ?? 0) / 1024);
+      const msg = `photo ${r.width}x${r.height} ${kb}KB ${Date.now() - t0}ms burn=${burnPhoto} ${r.path}`;
+      log(msg);
+      setNote(msg);
+      return r;
+    } catch (e) {
+      log('photo failed', String(e));
+      setNote(`photo failed ${String(e)}`);
+      return null;
+    }
+  }, [burnPhoto, burnIn]);
+
+  const runLineArt = useCallback(async () => {
+    const results: string[] = [];
+    const photos = makeTestPhotos();
+    let last: SkImage | null = null;
+    for (const uri of photos) {
+      const src = await loadImage(uri);
+      for (const invert of [false, true]) {
+        const t0 = performance.now();
+        const preview = makeLineArt(src, { detail: DETAIL_DEFAULT, invert, maxLongSide: PREVIEW_LONG_SIDE });
+        const tPrev = performance.now() - t0;
+        const t1 = performance.now();
+        const full = makeLineArt(src, { detail: DETAIL_DEFAULT, invert, maxLongSide: LINEART_MAX_LONG_SIDE });
+        const png = full.encodeToBytes(ImageFormat.PNG, 100);
+        const tFull = performance.now() - t1;
+        const name = uri.split('/').pop();
+        // Save the PNG next to the photo for visual checks (adb pull).
+        const f = new File(uri.replace(/\.jpg$/, invert ? '-inv.png' : '-lines.png'));
+        if (f.exists) f.delete();
+        f.create();
+        f.write(png);
+        results.push(`${name} inv=${invert} preview=${preview.width()}x${preview.height()} ${tPrev.toFixed(0)}ms full=${full.width()}x${full.height()} ${tFull.toFixed(0)}ms+png ${Math.round(png.length / 1024)}KB`);
+        if (!invert) last = preview;
+      }
+      // Detail sweep timing on the preview size
+      const sweep: string[] = [];
+      for (const d of [1, 5, 10]) {
+        const t = performance.now();
+        makeLineArt(src, { detail: d, maxLongSide: PREVIEW_LONG_SIDE });
+        sweep.push(`d${d}=${(performance.now() - t).toFixed(0)}ms`);
+      }
+      results.push(`  sweep ${sweep.join(' ')}`);
+    }
+    for (const r of results) log('lineart', r);
+    setLineArt(last);
+    setNote(results.join('\n'));
+    return results;
+  }, []);
+
+  const frameStats = useCallback(() => {
+    const a = [...frameMs.current].sort((x, y) => x - y);
+    frameMs.current = [];
+    if (!a.length) return 'frames n=0';
+    const avg = a.reduce((x, y) => x + y, 0) / a.length;
+    return `frame capture n=${a.length} avg=${avg.toFixed(0)}ms p90=${a[Math.floor(a.length * 0.9)]!.toFixed(0)}ms max=${a.at(-1)!.toFixed(0)}ms`;
+  }, []);
+
+  // Plays the finished MP4 (proves the file opens in the platform decoder).
+  const videoUri = tl.snapshot.result ? `file://${tl.snapshot.result.path}` : null;
+  const player = useVideoPlayer(videoUri, (p) => {
+    p.loop = true;
+    p.muted = true;
+    p.play();
+  });
+  useEffect(() => {
+    if (!videoUri) return;
+    const sub = player.addListener('statusChange', (e) => {
+      log('video', e.status, `duration=${player.duration.toFixed(2)}s`, e.error ? String(e.error.message) : '');
+    });
+    return () => sub.remove();
+  }, [player, videoUri]);
+
+  // Self-test for the emulator / A13 (no touches needed).
+  const autoRan = useRef(false);
+  useEffect(() => {
+    if (auto !== '1' || autoRan.current || access !== 'granted' || status !== 'running' || !tl.recorder) return;
+    autoRan.current = true;
+    void (async () => {
+      await new Promise((r) => setTimeout(r, 1500));
+      log('auto start caps', JSON.stringify(caps));
+      const p1 = await takePhoto();
+      log('auto photo plain', p1 ? `${p1.width}x${p1.height}` : 'FAIL');
+      setBurnPhoto(true);
+      const p2 = await camera.current!.takePhoto({ overlay: burnIn() });
+      log('auto photo burn', `${p2.width}x${p2.height} ${p2.path}`);
+      // Timelapse: 6 s at 0.5 s → 13 frames
+      tl.recorder!.setInterval(0.5);
+      tl.recorder!.start();
+      await new Promise((r) => setTimeout(r, 6000));
+      const t0 = Date.now();
+      const s = await tl.recorder!.stop();
+      log('auto timelapse', s.state, JSON.stringify(s.result ?? s.error), `encode=${Date.now() - t0}ms`, frameStats());
+      await new Promise((r) => setTimeout(r, 3000));
+      setAnimating(true);
+      await new Promise((r) => setTimeout(r, 6500));
+      setAnimating(false);
+      await runLineArt();
+      log('auto done');
+    })();
+  }, [auto, access, status, tl.recorder, caps, takePhoto, burnIn, runLineArt, frameStats]);
+
+  const toggleLock = () => {
+    const v = !lockedUi;
+    setLockedUi(v);
+    locked.set(v);
+  };
+
+  if (access !== 'granted') {
+    return (
+      <View style={styles.center}>
+        <Text style={styles.txt}>Camera access: {access}</Text>
+        {access === 'not-determined' ? <Btn label="Allow camera" onPress={() => void request()} /> : null}
+        {access === 'denied' || access === 'restricted' ? (
+          <>
+            <Btn label="Ask again" onPress={() => void request()} />
+            <Btn label="Open settings" onPress={() => void openSettings()} />
+          </>
+        ) : null}
+      </View>
+    );
+  }
+
+  const snap = tl.snapshot;
+  const rec = snap.state === 'recording' || snap.state === 'paused';
+
+  return (
+    <View style={styles.root}>
+      <GestureDetector gesture={gesture}>
+        <View style={styles.stage} collapsable={false}>
+          <HennaCamera
+            key={camKey}
+            ref={camera}
+            active
+            torch={torch}
+            zoom={zoom}
+            onStatus={(s: CameraStatus, d?: string) => {
+              setStatus(s);
+              if (d) log('camera', s, d);
+            }}
+            onCapabilities={setCaps}
+            onViewSize={onViewSize}
+          />
+          <DesignOverlay
+            source={source}
+            design={design}
+            transform={transform}
+            displayRotation={displayRotation}
+            opacity={opacity}
+            showGrid={grid}
+            lineColor={lineColor}
+          />
+        </View>
+      </GestureDetector>
+
+      <View style={styles.hud} pointerEvents="none">
+        <Text style={styles.hudTxt}>
+          {status} · {fps.toFixed(0)} fps · zoom {zoom}× · {rec ? `● ${formatClock(snap.elapsedMs)} ${snap.frames}f` : snap.state}
+          {snap.state === 'finishing' ? ` ${Math.round(snap.progress * 100)}%` : ''}
+          {snap.pauseReason === 'background' ? ' · Recording paused' : ''}
+        </Text>
+        {note ? <Text style={styles.hudTxt}>{note}</Text> : null}
+      </View>
+
+      {videoUri ? <VideoView player={player} style={styles.video} nativeControls={false} /> : null}
+      {lineArt ? (
+        <Canvas style={styles.thumb} pointerEvents="none">
+          <SkiaImage image={lineArt} x={0} y={0} width={90} height={120} fit="contain" />
+        </Canvas>
+      ) : null}
+
+      <ScrollView style={styles.panel} contentContainerStyle={styles.panelRow} horizontal>
+        {caps?.hasTorch ? <Btn label={torch ? 'Torch on' : 'Torch'} onPress={() => setTorch(!torch)} /> : null}
+        {caps ? <Btn label={`Zoom ${caps.zoomPresets.map((p) => p.label).join('/')}`} onPress={() => setZoom(nextZoomPreset(caps.zoomPresets, zoom).zoom)} /> : null}
+        <Btn label="Flip" onPress={() => transform.set({ ...transform.get(), flipH: !transform.get().flipH })} />
+        <Btn label={grid ? 'Grid on' : 'Grid'} onPress={() => setGrid(!grid)} />
+        <Btn label={`Color ${COLOR_ORDER[colorIdx]}`} onPress={() => setColorIdx((colorIdx + 1) % COLOR_ORDER.length)} />
+        <Btn label={`Step ${step}`} onPress={() => setStep(step === 'all' ? 1 : step >= MOCK_STEP_COUNT ? 'all' : step + 1)} />
+        <Btn label={`Op ${Math.round(opacity * 100)}`} onPress={() => setOpacity(opacity >= 1 ? 0.1 : Math.min(1, opacity + 0.15))} />
+        <Btn label={lockedUi ? 'Pinned' : 'Pin'} onPress={toggleLock} />
+        <Btn label="Unlock AE/AF" onPress={() => void camera.current?.unlockAeAf().then(() => setNote('AE/AF unlocked'))} />
+        <Btn label={burnPhoto ? 'Photo+design' : 'Photo plain'} onPress={() => setBurnPhoto(!burnPhoto)} />
+        <Btn label="Shoot" onPress={() => void takePhoto()} />
+        <Btn label={`Every ${interval}s`} onPress={() => setIntervalS(interval === 0.5 ? 1 : interval === 1 ? 2 : 0.5)} />
+        <Btn label={burnFrames ? 'TL+design' : 'TL plain'} onPress={() => setBurnFrames(!burnFrames)} />
+        {snap.state === 'idle' || snap.state === 'done' ? (
+          <Btn
+            label="● Rec"
+            onPress={() => {
+              if (!canStartTimelapse()) return setNote('Not enough storage');
+              locked.set(true);
+              setLockedUi(true);
+              tl.recorder?.start();
+            }}
+          />
+        ) : null}
+        {snap.state === 'recording' ? <Btn label="‖ Pause" onPress={() => tl.recorder?.pause()} /> : null}
+        {snap.state === 'paused' ? <Btn label="Resume" onPress={() => tl.recorder?.resume()} /> : null}
+        {rec ? (
+          <Btn
+            label="■ Stop"
+            onPress={() => {
+              const t0 = Date.now();
+              void tl.recorder?.stop().then((s) => {
+                const m = `timelapse ${s.state} ${JSON.stringify(s.result ?? s.error)} encode=${Date.now() - t0}ms ${frameStats()}`;
+                log(m);
+                setNote(m);
+              });
+            }}
+          />
+        ) : null}
+        {snap.state === 'finishing' ? <Btn label="Cancel" onPress={() => tl.recorder?.cancel()} /> : null}
+        {snap.state === 'failed' ? <Btn label="Try again" onPress={() => void tl.recorder?.retry()} /> : null}
+        {snap.state === 'done' ? <Btn label="Discard TL" onPress={() => tl.recorder?.discard()} /> : null}
+        <Btn label={animating ? 'Stop anim' : 'Anim fps'} onPress={() => setAnimating(!animating)} />
+        <Btn label="Line art" onPress={() => void runLineArt()} />
+        {lineArt ? <Btn label={designFromLineArt ? 'Design: mock' : 'Design: lines'} onPress={() => setDesignFromLineArt(!designFromLineArt)} /> : null}
+        <Btn label="Remount cam" onPress={() => setCamKey(camKey + 1)} />
+      </ScrollView>
+    </View>
+  );
+}
+
+function Btn({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} style={styles.btn} accessibilityRole="button">
+      <Text style={styles.btnTxt}>{label}</Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: '#000' },
+  stage: { flex: 1 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: '#111' },
+  txt: { color: '#fff' },
+  hud: { position: 'absolute', top: 40, left: 8, right: 8 },
+  hudTxt: { color: '#ff0', fontSize: 12, backgroundColor: 'rgba(0,0,0,0.5)' },
+  thumb: { position: 'absolute', right: 8, top: 120, width: 90, height: 120, backgroundColor: 'rgba(255,255,255,0.6)' },
+  video: { position: 'absolute', left: 8, top: 120, width: 90, height: 160, backgroundColor: '#222' },
+  panel: { position: 'absolute', bottom: 24, left: 0, right: 0, maxHeight: 56 },
+  panelRow: { gap: 6, paddingHorizontal: 8 },
+  btn: { backgroundColor: 'rgba(255,255,255,0.85)', paddingHorizontal: 10, paddingVertical: 12, borderRadius: 8 },
+  btnTxt: { color: '#000', fontSize: 13 },
+});
