@@ -11,10 +11,10 @@
 - [x] Grill công nghệ: RN + Expo 58 / không BE / SQLite máy / không đăng nhập → APP.md
 - [x] Viết product.md (từng màn, từng nút, trạng thái)
 - [x] Điền danh sách bước 3 từ product.md + PLAN.md
-- [ ] Phương duyệt product.md
+- [x] Phương duyệt product.md (2026-12-08)
 
 ## Bước 2 — Mockup Hi-Fi (Phương vẽ ở Claude Design) ∥ Claude làm phần không giao diện
-- [ ] Báo Phương product.md xong → mở làn 2A khung, rồi 2B / 2C / 2D (PLAN.md)
+- [x] Báo Phương product.md xong → mở làn 2A khung, rồi 2B / 2C / 2D (PLAN.md)
 - [ ] 2B: Phương duyệt trang xem trước 48 mẫu SVG
 - [ ] Nhận mockup: chép `design/<tên>/` (offline + tokens + logo), đối chiếu đủ màn product.md, ghi chỗ lệch
 
