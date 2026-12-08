@@ -1,4 +1,4 @@
-import { Canvas, Image as SkiaImage, ImageFormat, Skia, type SkImage } from '@shopify/react-native-skia';
+import { Canvas, Image as SkiaImage, ImageFormat, type SkImage } from '@shopify/react-native-skia';
 import * as Haptics from 'expo-haptics';
 import { Directory, File, Paths } from 'expo-file-system';
 import { Redirect, useLocalSearchParams } from 'expo-router';
@@ -19,6 +19,7 @@ import { HennaCamera, type CameraCapabilities, type CameraStatus, type HennaCame
 import { useCameraAccess } from '@/camera/useCameraAccess';
 import { nextZoomPreset } from '@/camera/zoom';
 import { loadImage, makeLineArt } from '@/lineart/lineart';
+import { makeTestPhotos } from '@/lineart/testPhotos';
 import { DETAIL_DEFAULT, LINEART_MAX_LONG_SIDE, PREVIEW_LONG_SIDE } from '@/lineart/params';
 import { DesignOverlay, type DesignSource } from '@/overlay/DesignOverlay';
 import { fitTransform, snapRotation, type OverlayTransform, type Size } from '@/overlay/math';
@@ -38,51 +39,6 @@ const TAG = '[2D]';
 
 function log(...a: unknown[]) {
   console.log(TAG, ...a);
-}
-
-/** Synthetic test photos for line art (no network images): drawn with Skia, saved as JPEG. */
-function makeTestPhotos(): string[] {
-  const dir = new Directory(Paths.cache, 'lineart-test');
-  if (!dir.exists) dir.create({ intermediates: true, idempotent: true });
-  const out: string[] = [];
-  const specs = [
-    { name: 'paper', bg: ['#F4F1EA', '#D9D4C8'], ink: '#111111', w: 1600, h: 2000 },
-    { name: 'skin', bg: ['#E0AC85', '#B98059'], ink: '#6B2E0E', w: 1800, h: 2400 },
-    { name: 'dark', bg: ['#8A5A3C', '#5E3B26'], ink: '#2A120A', w: 1200, h: 1600 },
-  ];
-  for (const s of specs) {
-    const surf = Skia.Surface.Make(s.w, s.h);
-    if (!surf) continue;
-    const c = surf.getCanvas();
-    const bg = Skia.Paint();
-    bg.setShader(
-      Skia.Shader.MakeLinearGradient({ x: 0, y: 0 }, { x: s.w, y: s.h }, [Skia.Color(s.bg[0]!), Skia.Color(s.bg[1]!)], null, 0),
-    );
-    c.drawRect(Skia.XYWHRect(0, 0, s.w, s.h), bg);
-    // grain
-    const grain = Skia.Paint();
-    for (let i = 0; i < 4000; i++) {
-      grain.setColor(Skia.Color(i % 2 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)'));
-      c.drawCircle((i * 7919) % s.w, (i * 104729) % s.h, 1 + (i % 3), grain);
-    }
-    const svg = Skia.SVG.MakeFromString(composeMockSvg('all', { color: s.ink }));
-    if (svg) {
-      c.save();
-      const k = (s.w * 0.8) / MOCK_VIEWBOX.width;
-      c.translate(s.w * 0.1, (s.h - MOCK_VIEWBOX.height * k) / 2);
-      c.scale(k, k);
-      c.drawSvg(svg, MOCK_VIEWBOX.width, MOCK_VIEWBOX.height);
-      c.restore();
-    }
-    surf.flush();
-    const bytes = surf.makeImageSnapshot().encodeToBytes(ImageFormat.JPEG, 90);
-    const f = new File(dir, `${s.name}.jpg`);
-    if (f.exists) f.delete();
-    f.create();
-    f.write(bytes);
-    out.push(f.uri);
-  }
-  return out;
 }
 
 /** Release builds made with EXPO_PUBLIC_DEV_BENCH=1 (inlined at build time) keep the bench — fps on the A13. */
@@ -451,6 +407,11 @@ function Bench() {
         </View>
       </GestureDetector>
 
+      {status === 'unavailable' ? (
+        <View style={styles.center} pointerEvents="none">
+          <Text style={styles.txt}>No camera on this device (Camera is off)</Text>
+        </View>
+      ) : null}
       <View style={styles.hud} pointerEvents="none">
         <Text style={styles.hudTxt}>
           {status} · {fps.toFixed(0)} fps · zoom {zoom}× · {rec ? `● ${formatClock(snap.elapsedMs)} ${snap.frames}f` : snap.state}
@@ -530,7 +491,7 @@ function Btn({ label, onPress }: { label: string; onPress: () => void }) {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#000' },
   stage: { flex: 1 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: '#111' },
+  center: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: '#111' },
   txt: { color: '#fff' },
   hud: { position: 'absolute', top: 40, left: 8, right: 8 },
   hudTxt: { color: '#ff0', fontSize: 12, backgroundColor: 'rgba(0,0,0,0.5)' },

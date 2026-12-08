@@ -22,7 +22,8 @@ import { neutralZoomFor, zoomPresets, type ZoomPreset } from './zoom';
 /** Overlay to burn into a captured image: everything but the output size / mapping (HennaCamera computes those). */
 export type OverlayBurnIn = Omit<OverlayRenderInput, 'out' | 'viewToOut'>;
 
-export type CameraStatus = 'starting' | 'running' | 'busy' | 'error';
+/** 'unavailable' = no back camera (iOS Simulator, some tablets / Chromebooks) → S-05 "Camera is off" + Lightbox. */
+export type CameraStatus = 'starting' | 'running' | 'busy' | 'error' | 'unavailable';
 
 export type CameraCapabilities = {
   hasTorch: boolean;
@@ -147,6 +148,10 @@ export function HennaCamera({ active, torch, zoom, keepAwake = true, onStatus, o
   useEffect(() => {
     if (isActive) statusRef.current?.('starting');
   }, [isActive]);
+  const hasDevice = device != null;
+  useEffect(() => {
+    if (active && !hasDevice) statusRef.current?.('unavailable');
+  }, [active, hasDevice]);
 
   const meteringModes = useCallback(() => {
     const modes: ('AE' | 'AF')[] = [];
