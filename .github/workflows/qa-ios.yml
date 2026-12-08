@@ -11,7 +11,7 @@ name: QA iOS
 # Each lane has its own concurrency group, so lanes never cancel each other; a new push on the same lane cancels the old run.
 on:
   push:
-    branches: ['qa-ios', 'qa-ios/**']
+    branches: ['qa-ios/**']  # never a plain `qa-ios` branch: git refuses qa-ios/<lane> while it exists
   workflow_dispatch:
     inputs:
       runner:
