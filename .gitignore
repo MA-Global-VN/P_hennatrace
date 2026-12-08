@@ -41,5 +41,5 @@ npm-debug.*
 .DS_Store
 Thumbs.db
 
-# qa/perf: large-dataset backup for the A13 (made by a throwaway test, never committed)
-qa/perf/*.terpbook
+# qa/perf: large-dataset backup (made by a throwaway test, never committed)
+qa/perf/*.hennabackup

@@ -1,0 +1,168 @@
+name: QA iOS
+
+# A002 Henna Trace. Release build for the iOS Simulator (no signing, no secrets, no Apple account) + a smoke launch:
+# install on a fresh simulator, launch, wait, screenshot, fail if the app is no longer running or wrote a crash report.
+# The Maestro suite (qa/maestro, lanes device x appearance x Dynamic Type) is added in Phase 4 on top of the same build
+# job (pattern: apps/A010-terpbook/.github/workflows/qa-ios.yml, fact ios-qa-github-actions).
+# The simulator has NO camera: S-05 Trace shows "Camera is off" there — camera paths are ⏭ on iOS until a device exists.
+# Manual only: a private repo bills macOS minutes x10. Never runs on dev / main pushes.
+# workflow_dispatch needs this file on the default branch (main); until then a run is started by pushing the tested
+# commit to the branch `qa-ios` on purpose (git push origin <commit>:refs/heads/qa-ios).
+on:
+  push:
+    branches: [qa-ios]
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: 'macOS runner label'
+        default: 'macos-26'
+      device:
+        description: 'Simulator device type name (newest runtime on the runner)'
+        default: 'iPhone 16'
+
+concurrency:
+  group: qa-ios
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build simulator app + smoke launch
+    runs-on: ${{ inputs.runner || 'macos-26' }}
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        id: tool
+        run: |
+          xcodebuild -version
+          sw_vers
+          echo "xcode=$(xcodebuild -version | head -1 | tr ' ' '-')" >> "$GITHUB_OUTPUT"
+
+      - name: Restore built app (skips the build when app sources did not change)
+        id: appcache
+        uses: actions/cache/restore@v4
+        with:
+          path: build/app
+          key: qa-ios-app-${{ steps.tool.outputs.xcode }}-${{ hashFiles('package-lock.json', 'app.json', 'index.ts', 'babel.config.js', 'metro.config.js', 'tsconfig.json', 'app/**', 'src/**', 'assets/**', 'modules/**', 'plugins/**', 'drizzle/**') }}
+
+      - uses: actions/setup-node@v4
+        if: steps.appcache.outputs.cache-hit != 'true'
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: npm ci
+        if: steps.appcache.outputs.cache-hit != 'true'
+        run: npm ci
+
+      - name: expo prebuild (clean)
+        if: steps.appcache.outputs.cache-hit != 'true'
+        run: npx expo prebuild -p ios --clean --no-install
+
+      - name: CocoaPods cache
+        if: steps.appcache.outputs.cache-hit != 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/CocoaPods
+          key: qa-ios-pods-${{ hashFiles('package-lock.json', 'app.json') }}
+          restore-keys: qa-ios-pods-
+
+      - name: pod install
+        if: steps.appcache.outputs.cache-hit != 'true'
+        working-directory: ios
+        env:
+          RCT_USE_PREBUILT_RNCORE: '1'
+          RCT_USE_RN_DEP: '1'
+        # Prebuilt Hermes / RN core tarballs come from repo.reactnative.dev, which sometimes resets the connection.
+        run: |
+          for i in 1 2 3; do
+            pod install && exit 0
+            echo "pod install failed (attempt $i), retrying in 20 s"
+            sleep 20
+          done
+          exit 1
+
+      - name: Local modules linked (ios-files, hennatrace-crypto)
+        if: steps.appcache.outputs.cache-hit != 'true'
+        run: |
+          for m in IosFiles HennatraceCrypto; do
+            grep -q "$m" ios/Podfile.lock && echo "$m pod linked" || { echo "::error::$m not autolinked"; exit 1; }
+          done
+
+      - name: Info.plist permission strings (camera + add-only photos; no library read, no microphone)
+        if: steps.appcache.outputs.cache-hit != 'true'
+        run: |
+          PLIST=$(ls ios/*/Info.plist | grep -v Pods | head -1)
+          /usr/libexec/PlistBuddy -c 'Print :NSCameraUsageDescription' "$PLIST"
+          /usr/libexec/PlistBuddy -c 'Print :NSPhotoLibraryAddUsageDescription' "$PLIST"
+          for k in NSPhotoLibraryUsageDescription NSMicrophoneUsageDescription; do
+            if /usr/libexec/PlistBuddy -c "Print :$k" "$PLIST" >/dev/null 2>&1; then echo "::error::$k must not be declared"; exit 1; fi
+          done
+
+      - name: xcodebuild Release (simulator, unsigned)
+        if: steps.appcache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p build
+          WS=$(ls -d ios/*.xcworkspace | head -1)
+          SCHEME=$(basename "$WS" .xcworkspace)
+          echo "workspace $WS scheme $SCHEME"
+          set +e
+          xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/dd \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO \
+            build > build/xcodebuild.log 2>&1
+          CODE=$?
+          set -e
+          grep -E "error:|\*\* BUILD" build/xcodebuild.log | head -100 || true
+          if [ $CODE -ne 0 ]; then tail -150 build/xcodebuild.log; exit $CODE; fi
+          APP=$(ls -d build/dd/Build/Products/Release-iphonesimulator/*.app | head -1)
+          mkdir -p build/app
+          cp -R "$APP" build/app/
+
+      - name: Upload build log
+        if: failure() && steps.appcache.outputs.cache-hit != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-ios-buildlog-${{ github.run_number }}
+          path: build/xcodebuild.log
+          retention-days: 5
+
+      - name: Save built app
+        if: steps.appcache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: build/app
+          key: ${{ steps.appcache.outputs.cache-primary-key }}
+
+      - name: Smoke launch on a fresh simulator
+        env:
+          DEVICE: ${{ inputs.device || 'iPhone 16' }}
+        run: |
+          mkdir -p out
+          APP=$(ls -d build/app/*.app | head -1)
+          BUNDLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")
+          RUNTIME_ID=$(xcrun simctl list runtimes -j | python3 -c "import json,sys; r=[x for x in json.load(sys.stdin)['runtimes'] if x['platform']=='iOS' and x['isAvailable']]; print(r[-1]['identifier'])")
+          TYPE=$(xcrun simctl list devicetypes -j | python3 -c "import json,sys,os; d=[x for x in json.load(sys.stdin)['devicetypes'] if x['name']==os.environ['DEVICE']]; print(d[0]['identifier'] if d else '')")
+          if [ -z "$TYPE" ]; then TYPE=$(xcrun simctl list devicetypes -j | python3 -c "import json,sys; d=[x for x in json.load(sys.stdin)['devicetypes'] if x['name'].startswith('iPhone')]; print(d[-1]['identifier'])"); fi
+          UDID=$(xcrun simctl create smoke "$TYPE" "$RUNTIME_ID")
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b >/dev/null
+          xcrun simctl install "$UDID" "$APP"
+          START=$(date +%s)
+          xcrun simctl launch "$UDID" "$BUNDLE"
+          sleep 25
+          xcrun simctl io "$UDID" screenshot out/smoke-launch.png
+          RUNNING=$(xcrun simctl spawn "$UDID" launchctl list | grep -c "UIKitApplication:$BUNDLE" || true)
+          CRASHES=$(find ~/Library/Logs/DiagnosticReports -newermt "@$START" \( -name '*.ips' -o -name '*.crash' \) 2>/dev/null | xargs -r grep -l "$BUNDLE" 2>/dev/null | tee out/crash-reports.txt | wc -l | tr -d ' ')
+          echo "bundle $BUNDLE · running: $RUNNING · crash reports: $CRASHES" | tee out/summary.txt
+          xcrun simctl shutdown "$UDID" || true
+          if [ "$CRASHES" != "0" ] || [ "$RUNNING" = "0" ]; then echo "::error::app crashed or exited on launch"; exit 1; fi
+
+      - name: Upload smoke evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-ios-smoke-${{ github.run_number }}
+          path: out
+          retention-days: 7
