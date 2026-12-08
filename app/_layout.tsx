@@ -23,7 +23,7 @@ perfMark('layoutModule');
 installCrashHandler();
 
 /** The 4 tabs at the bottom, every other screen pushed above them (product.md §4). */
-export const unstable_settings = { initialRouteName: '(tabs)' };
+export const unstable_settings = { anchor: '(tabs)' };
 
 /**
  * Root: database migrations before the first screen (failure → the database error screen), crash screen, gesture +
@@ -86,7 +86,8 @@ export default function RootLayout() {
 function RootStack() {
   perfMark('rootStack');
   return (
-    <Stack>
+    // Pushed screens are cards; S-03 / S-08 sheets are modals until 3A brings the mockup's sheet presentation.
+    <Stack screenOptions={{ presentation: 'card' }}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="onboarding" options={{ headerShown: false }} />
       <Stack.Screen name="collection/[occasion]" options={{ title: t('library:s02a.title') }} />
