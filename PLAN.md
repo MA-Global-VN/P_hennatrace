@@ -48,6 +48,14 @@ form kit/sheet/lock-free UI (A009), startupGate/i18n (A010), `shareFile` (A010),
 - Xong: `npm run check` xanh trên nhánh → SendMessage báo điều phối (đã làm / file / kiểm thế nào / dở). Điều phối kiểm `git log`,
   ghép thử (`git merge-tree`), chạy check trên bản ghép rồi mới vào `dev`. Không push `main`, không tag, không tạo khoá.
 
+## iOS thử song song, không dồn cuối (Phương 8/12)
+- Phần nào thử được trên Android (máy ảo trước, A13 sau) thì **chạy iOS luôn**: đẩy commit lên `qa-ios/<làn>` (vd `qa-ios/2d`,
+  `qa-ios/3b`) → workflow QA iOS (build Release simulator + mở app + ảnh), mỗi làn một nhóm concurrency, không huỷ nhau.
+- Bắt buộc chạy khi đổi native/Swift, font/icon/splash/theme, thêm màn; mỗi lần gộp vào `dev` chạy thêm 1 lượt trên bản gộp.
+  Không chạy cho từng commit JS (repo Private: phút macOS ×10).
+- Lỗi iOS sửa ngay trong làn đó (không gom sang Bước 5). Simulator không có camera → đường camera ⏭ iOS tới khi có máy.
+- Bước 3B–3D: xong mỗi nhóm màn → Android máy ảo + iOS simulator (ảnh từng màn, sáng/tối, chữ lớn) rồi mới tick.
+
 ## Phase 2 — Bước 2: Mockup (Phương) ∥ phần không giao diện (phiên con)
 Phiên này làm **điều phối**: mở phiên con, kiểm commit, ghép, báo Phương. Phiên con mỗi phiên một worktree
 (`apps/A002-wt/<tên>` + junction node_modules, `memory/facts/app-repo-worktree-sessions.md`), không npm install.
@@ -83,7 +91,7 @@ Phiên này làm **điều phối**: mở phiên con, kiểm commit, ghép, báo
 
 ## Phase 5 — Bước 5: Sửa lỗi
 - 2 phiên sửa theo vùng file (vẽ/camera · còn lại), nhánh `fix/<vùng>`, ghép thử trước khi vào `dev`; thử lại chỉ case lỗi.
-  iOS sửa sau khi Android xong.
+  Lỗi iOS phần lớn đã sửa trong Bước 3 (iOS thử song song); còn sót thì sửa cùng lượt.
 
 ## Phase 6 — Bước 6: Kiểm cuối & dựng file
 - Giả lập người dùng thật trên bản cuối (A13 chữ 100 % + iOS CI) → dọn cờ `__DEV__`, quyền (CAMERA; không INTERNET, không
