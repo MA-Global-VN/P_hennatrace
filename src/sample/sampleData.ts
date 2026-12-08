@@ -10,7 +10,7 @@ import type { DrawnOn, ResultKind, ResultOccasion } from '@/domain/types';
 export const SAMPLE_TODAY = '2026-12-08';
 export const SAMPLE_NOW = '2026-12-08T10:00:00';
 
-// TODO(merge 2B): check these ids against assets/patterns/catalog.json (a missing id reads as "Deleted design").
+// Catalog ids are checked against the real CATALOG in src/sample/__tests__/sampleCatalogIds.test.ts.
 export const SAMPLE_FAVORITES = ['palm-lotus-01', 'back-paisley-01', 'wrist-peacock-01'] as const;
 
 export const SAMPLE_DESIGN = { name: 'Mum’s rose', width: 900, height: 1200, mode: 'lines' as const, detail: 6, inverted: false };
@@ -31,7 +31,7 @@ export interface SampleResult {
 export const SAMPLE_RESULTS: readonly SampleResult[] = [
   { key: 'r1', kind: 'photo', design: 'catalog:palm-bridal-01', person: 'Aisha', occasion: 'wedding', drawnOn: 'hand', date: '2026-12-06', note: 'Mehndi night — left hand done first.' },
   { key: 'r2', kind: 'video', design: 'catalog:palm-lotus-01', person: 'Me', occasion: 'wedding', drawnOn: 'paper', date: '2026-12-05', note: 'Practice run on paper.', durationMs: 21_000 },
-  { key: 'r3', kind: 'photo', design: 'catalog:back-crescent-01', person: 'Priya', occasion: 'eid', drawnOn: 'hand', date: '2026-11-28', note: '' },
+  { key: 'r3', kind: 'photo', design: 'catalog:back-eid-01', person: 'Priya', occasion: 'eid', drawnOn: 'hand', date: '2026-11-28', note: '' },
   { key: 'r4', kind: 'photo', design: 'catalog:palm-diya-01', person: 'Priya', occasion: 'diwali', drawnOn: 'hand', date: '2026-11-08', note: 'Stain came out dark orange.' },
   { key: 'r5', kind: 'photo', design: 'sample-design', person: 'Me', occasion: 'everyday', drawnOn: 'paper', date: '2026-10-21', note: '' },
   { key: 'r6', kind: 'photo', design: null, person: 'Me', occasion: 'everyday', drawnOn: 'other', date: '2026-10-02', note: 'Freehand dots.' },

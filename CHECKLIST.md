@@ -15,15 +15,15 @@
 
 ## Bước 2 — Mockup Hi-Fi (Phương vẽ ở Claude Design) ∥ Claude làm phần không giao diện
 - [x] Báo Phương product.md xong → mở làn 2A khung, rồi 2B / 2C / 2D (PLAN.md)
-- [ ] 2B: Phương duyệt trang xem trước 48 mẫu SVG
+- [x] 2B: Phương duyệt trang xem trước 48 mẫu SVG (8/12)
 - [x] Nhận mockup: chép `design/<tên>/` (offline + tokens + logo), đối chiếu đủ màn product.md, ghi chỗ lệch (3ca3b31; Q1–Q4 Phương chốt 8/12)
 
 ## Bước 3 — Làm app theo mockup
 - [x] Khung theo stack (Expo 58, đủ thư viện, l10n, jest, lint, metro cacheStores, iOS CI, route) — làn 2A (b0bef7f…88e29cf: check xanh 46 test, 21 route trên máy ảo, iOS CI xanh)
-- [ ] Kho mẫu: bộ sinh SVG + 48 mẫu + catalog.json + test catalog §8 — làn 2B
-- [ ] Dữ liệu & logic: DB, repos, lọc/tìm/dịp, biến đổi overlay, trace_state, sao lưu + unit test — làn 2C
+- [x] Kho mẫu: bộ sinh SVG + 48 mẫu + catalog.json + test catalog §8 — làn 2B (a965305)
+- [x] Dữ liệu & logic: DB, repos, lọc/tìm/dịp, biến đổi overlay, trace_state, sao lưu + unit test — làn 2C (c259b1f, a859527; jest, chưa thử máy — thử cùng màn)
 - [ ] Lõi camera: vision-camera + Skia overlay, snapshot, shader ảnh → nét, module henna-timelapse (Kotlin + Swift) — làn 2D
-- [ ] Theme từ token mockup + icon / splash + UI kit (sau khi nhận mockup) — làn 3A
+- [ ] Theme từ token mockup + icon / splash + UI kit (sau khi nhận mockup) — làn 3A (đã gộp; iOS ✅ run 48031968523; còn Android máy ảo + splash)
 - [ ] F-01 S-01 Onboarding
 - [ ] F-02/03 S-02 Library + S-03 Filters (tìm, chip, sắp xếp, rỗng)
 - [ ] F-04 Thẻ dịp + S-02a Collection
