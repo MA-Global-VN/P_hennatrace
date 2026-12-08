@@ -15,7 +15,12 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ensureMigrated } from '@/db';
 import { perfMark } from '@/perf/marks';
 import { FALLBACK_MS, firstScreenSettled } from '@/services/startupGate';
+import { keepSplash, useTheme } from '@/theme';
+import { AppRoot } from '@/ui';
 import { clearCrash, CrashScreen, installCrashHandler, useCrashed } from '@/ui/Crash';
+
+// The native splash stays until fonts + database are ready (AppRoot hides it).
+keepSplash();
 
 perfMark('layoutModule');
 
@@ -55,12 +60,12 @@ export default function RootLayout() {
     return () => clearTimeout(id);
   }, [ready]);
 
-  if (dbState === 'opening') return null;
   perfMark('rootRender');
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
+        <AppRoot ready={dbState !== 'opening'}>
         {crashed ? (
           <CrashScreen
             onReload={() => {
@@ -78,6 +83,7 @@ export default function RootLayout() {
         ) : (
           <RootStack key={mount} />
         )}
+        </AppRoot>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
@@ -85,9 +91,19 @@ export default function RootLayout() {
 
 function RootStack() {
   perfMark('rootStack');
+  const { colors, type } = useTheme();
   return (
     // Pushed screens are cards; S-03 / S-08 sheets are modals until 3A brings the mockup's sheet presentation.
-    <Stack screenOptions={{ presentation: 'card' }}>
+    <Stack
+      screenOptions={{
+        presentation: 'card',
+        contentStyle: { backgroundColor: colors.paper },
+        headerStyle: { backgroundColor: colors.paper },
+        headerTintColor: colors.ink,
+        headerTitleStyle: { fontFamily: type.heading.fontFamily, fontSize: type.heading.fontSize },
+        headerShadowVisible: false,
+      }}
+    >
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="onboarding" options={{ headerShown: false }} />
       <Stack.Screen name="collection/[occasion]" options={{ title: t('library:s02a.title') }} />

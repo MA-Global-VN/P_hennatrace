@@ -150,11 +150,29 @@ jobs:
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b >/dev/null
           xcrun simctl install "$UDID" "$APP"
+          # QA 3A: embedded fonts + home-screen icon + splash + light / dark.
+          /usr/libexec/PlistBuddy -c 'Print :UIAppFonts' "$APP/Info.plist" | tee out/uiappfonts.txt || echo "::error::no UIAppFonts"
+          ls "$APP" | grep -iE '\.(ttf|otf)$' | tee out/font-files.txt
+          xcrun simctl ui "$UDID" appearance light
+          sleep 3
+          xcrun simctl io "$UDID" screenshot out/home.png
           START=$(date +%s)
           xcrun simctl launch "$UDID" "$BUNDLE"
+          sleep 0.6
+          xcrun simctl io "$UDID" screenshot out/splash.png || true
           sleep 25
           xcrun simctl io "$UDID" screenshot out/smoke-launch.png
           RUNNING=$(xcrun simctl spawn "$UDID" launchctl list | grep -c "UIKitApplication:$BUNDLE" || true)
+          xcrun simctl terminate "$UDID" "$BUNDLE" || true
+          xcrun simctl ui "$UDID" appearance dark
+          sleep 2
+          xcrun simctl launch "$UDID" "$BUNDLE"
+          sleep 0.6
+          xcrun simctl io "$UDID" screenshot out/splash-dark.png || true
+          sleep 15
+          xcrun simctl io "$UDID" screenshot out/smoke-dark.png
+          RUNNING_DARK=$(xcrun simctl spawn "$UDID" launchctl list | grep -c "UIKitApplication:$BUNDLE" || true)
+          if [ "$RUNNING_DARK" = "0" ]; then RUNNING=0; fi
           CRASHES=$(find ~/Library/Logs/DiagnosticReports -newermt "@$START" \( -name '*.ips' -o -name '*.crash' \) 2>/dev/null | xargs -r grep -l "$BUNDLE" 2>/dev/null | tee out/crash-reports.txt | wc -l | tr -d ' ')
           echo "bundle $BUNDLE · running: $RUNNING · crash reports: $CRASHES" | tee out/summary.txt
           xcrun simctl shutdown "$UDID" || true
