@@ -6,6 +6,7 @@
     "orientation": "portrait",
     "scheme": "hennatrace",
     "userInterfaceStyle": "automatic",
+    "icon": "./assets/images/icon.png",
     "ios": {
       "bundleIdentifier": "com.mandaglobalvn.hennatrace",
       "buildNumber": "1",
@@ -19,6 +20,11 @@
     "android": {
       "package": "com.mandaglobalvn.hennatrace",
       "versionCode": 1,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/adaptive-icon.png",
+        "monochromeImage": "./assets/images/adaptive-icon-monochrome.png",
+        "backgroundColor": "#9A4A1C"
+      },
       "predictiveBackGestureEnabled": false,
       "allowBackup": false,
       "permissions": [
@@ -80,8 +86,37 @@
         }
       ],
       "./plugins/withReleasePermissions",
-      "expo-splash-screen",
-      "expo-font"
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 160,
+          "resizeMode": "contain",
+          "backgroundColor": "#9A4A1C",
+          "dark": {
+            "image": "./assets/images/splash-icon.png",
+            "backgroundColor": "#9A4A1C"
+          }
+        }
+      ],
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "./assets/fonts/Fraunces-SemiBold.ttf",
+            "./assets/fonts/Figtree-Regular.ttf",
+            "./assets/fonts/Figtree-Medium.ttf",
+            "./assets/fonts/Figtree-SemiBold.ttf",
+            "./assets/fonts/Figtree-Bold.ttf"
+          ]
+        }
+      ],
+      [
+        "expo-navigation-bar",
+        {
+          "enforceContrast": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

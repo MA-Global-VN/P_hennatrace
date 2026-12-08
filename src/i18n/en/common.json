@@ -13,7 +13,8 @@
     "done": "Done",
     "retry": "Try again",
     "share": "Share",
-    "back": "Back"
+    "back": "Back",
+    "ok": "OK"
   },
   "crash": {
     "title": "Something went wrong",
@@ -24,5 +25,14 @@
     "title": "Henna Trace couldn't open its data",
     "body": "Close the app and open it again. If this keeps happening, free up some storage on your phone.",
     "retry": "Try again"
+  },
+  "ui": {
+    "close": "Close",
+    "dragHint": "Swipe down to close",
+    "discardTitle": "Discard changes?",
+    "keepEditing": "Keep editing",
+    "discard": "Discard",
+    "favoriteAdd": "Add to Favorites",
+    "favoriteRemove": "Remove from Favorites"
   }
 }
