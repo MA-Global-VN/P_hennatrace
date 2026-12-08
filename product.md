@@ -50,7 +50,7 @@
 - Mỗi mẫu: `id` (vd `palm-lotus-01`), `name` (≤ 28 ký tự), `placement` (1 giá trị), `difficulty` (`easy` / `medium` / `hard`),
   `styles` (1–2: `arabic`, `indian`, `pakistani`, `moroccan`, `minimal`), `occasions` (0–3: `wedding`, `eid`, `diwali`,
   `karva_chauth`, `everyday`), `tags` (vd lotus, paisley, mandala, vine, peacock, dots, jaal, fingertips, bracelet), `steps`
-  (2–6), `estMinutes` (thời gian vẽ ước tính), `source` = "Henna Trace original", `licence` = "Free to use for personal henna",
+  (2–6) = danh sách tên bước tiếng Anh ≤ 18 ký tự (vd "Outline", "Big flowers", "Dots & veins"), `estMinutes` (thời gian vẽ ước tính), `source` = "Henna Trace original", `licence` = "Free to use for personal henna",
   `addedIn` (phiên bản, vd `1.0.0`), `featuredRank` (số, nhỏ lên trước).
 - **Số lượng 1.0: 48 mẫu.** Vị trí: palm 11 · back of hand 11 · finger 9 · wrist 8 · foot 9. Độ khó: easy 20 · medium 16 · hard 12.
   Mỗi vị trí có ≥ 3 mẫu easy. Mỗi phong cách ≥ 6 mẫu. Mỗi dịp (trừ everyday) ≥ 8 mẫu.
@@ -201,7 +201,11 @@
 - Dòng "Drawing on: Right hand ▾" (Right / Left; nhớ lựa chọn) — chỉ ảnh hưởng chế độ On hand (lật).
 - Khối "Tips for this design" (2–3 gạch theo độ khó, vd "Start with the outline, then fill petals").
 - Chân: "Design: Henna Trace original · Free for personal henna" (link S-17).
-- Đã có kết quả với mẫu này → hàng "Your results (2)" ảnh nhỏ → S-12.
+- Đã có kết quả với mẫu này → hàng "Your results (2)" ảnh nhỏ cuộn ngang, chạm ảnh → S-12 (không có "See all").
+- Thanh trên chỉ có "←" (không có nút "⋯").
+
+### S-04b My design detail (mẫu nhập — Phương chốt 8/12)
+- Bản rút gọn của S-04: ảnh nét, tên, ngày nhập, 3 nút "Trace on hand" / "Practice on paper" / "Lightbox (no camera)", dòng "Drawing on"; thanh trên "←" + "⋯" (Rename, Delete). Không chip, không mẹo, không ghi nguồn. Có hàng "Your results" nếu đã có kết quả.
 
 ### S-05 Trace (toàn màn, camera) — màn quan trọng nhất
 - **Nền:** camera xem trước; **mẫu đè** theo §3.4. Không có thanh tab, không thanh trạng thái che (status bar mờ).
@@ -256,7 +260,7 @@
 ### S-10 Favorites (tab 2)
 - Đoạn chọn trên cùng: **"Favorites" | "My designs"**.
 - Favorites: lưới như S-02. Rỗng: "No favorites yet" + "Tap ♡ on any design to keep it here." + "Browse designs".
-- My designs: lưới mẫu đã nhập (ảnh nét, tên, ngày); nhấn giữ / "⋯" → "Rename", "Delete" (hỏi lại, §3.9). Thẻ đầu "+ Import image" → S-07.
+- My designs: lưới mẫu đã nhập (ảnh nét, tên, ngày); chạm thẻ → S-04b; nhấn giữ / "⋯" → "Rename", "Delete" (hỏi lại, §3.9). Thẻ đầu "+ Import image" → S-07.
   Rỗng: "Trace any picture" + "Import a photo or drawing and turn it into lines." + "Import image".
 
 ### S-11 My henna (tab 3)
