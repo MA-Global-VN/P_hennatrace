@@ -77,6 +77,8 @@ function diskFiles(root: string): BackupFiles {
     openRead: (p) => fileSource(abs(p)),
     openWrite: (p) => fileSink(abs(p)),
     deleteDir: (p) => fs.rmSync(abs(p), { recursive: true, force: true }),
+    exists: (p) => fs.existsSync(abs(p)),
+    deleteFile: (p) => fs.rmSync(abs(p), { force: true }),
     async moveDir(from, to) {
       if (!fs.existsSync(abs(from))) return;
       fs.rmSync(abs(to), { recursive: true, force: true });

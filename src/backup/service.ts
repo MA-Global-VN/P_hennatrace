@@ -10,7 +10,7 @@ import { countDataJson, dumpJson, replaceAllDataJson, TABLE_NAMES, type DataJson
 import { DEVICE_LOCAL_SETTINGS, getSettings, updateSettings } from '@/db/repos/settings';
 import type { AppDb } from '@/db/types';
 import { localDate, localIso } from '@/domain/dates';
-import { BACKUP_ROOTS, isVideoPath, thumbPathFor } from '@/services/paths';
+import { BACKUP_ROOTS, RESTORE_JOURNAL, RESTORE_OLD, RESTORE_STAGING, isVideoPath, thumbPathFor } from '@/services/paths';
 
 import { BACKUP_KDF, BackupError, KDF_NONE, newBackupKey, writeHeader, type Rng } from './format';
 import { clampToNow } from './lastBackup';
@@ -27,6 +27,10 @@ export interface BackupFiles {
   openWrite(path: string): ByteSink;
   /** Missing is fine. */
   deleteDir(path: string): void;
+  /** A file of the app exists (the restore journal). */
+  exists(path: string): boolean;
+  /** Missing is fine. */
+  deleteFile(path: string): void;
   /**
    * Moves a folder to `to` (same last name, e.g. `designs` → `restore-old/designs`; replaces `to`; parent created).
    * Missing `from` is fine. Resolves only once the move is complete.
@@ -61,10 +65,7 @@ export interface BackupDeps {
 export type BackupStep = 'packing' | 'encrypting' | 'reading' | 'checking' | 'restoring';
 export type OnStep = (step: BackupStep) => void;
 
-/** Restore writes here first, so a failure never leaves half the old files and half the new. */
-export const RESTORE_STAGING = 'restore-staging';
-/** The phone's current folders wait here during a restore, so a failure can put them back. */
-export const RESTORE_OLD = 'restore-old';
+export { RESTORE_JOURNAL, RESTORE_OLD, RESTORE_STAGING };
 export const BACKUP_EXTENSION = 'hennabackup';
 export const BACKUP_MIME = 'application/octet-stream';
 /** Room kept free beyond the file itself. */
@@ -229,18 +230,44 @@ export function discardOpened(deps: Pick<BackupDeps, 'files'>): void {
   deps.files.deleteDir(RESTORE_STAGING);
 }
 
+/** What a "Replace" in progress wrote before its first folder move (crash recovery: recovery.ts). */
+export interface RestoreJournal {
+  v: 1;
+  /** Also written into settings (`restoreId`) in the rows' transaction: equal ⇒ the restored rows were committed. */
+  token: string;
+  roots: { root: string; hadOld: boolean; hasNew: boolean }[];
+}
+
+const hex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+
+export async function writeJournal(files: BackupFiles, j: RestoreJournal): Promise<void> {
+  const sink = files.openWrite(RESTORE_JOURNAL);
+  try {
+    await sink.write(new TextEncoder().encode(JSON.stringify(j)));
+  } finally {
+    sink.close();
+  }
+}
+
 /**
- * Step 3, "Replace". Order (every move awaited — expo-file-system's are Promises):
+ * Step 3, "Replace". Order (every write / move awaited — expo-file-system's are Promises):
+ *  0. a journal (restore-journal.json) says which folders existed and which are staged, with a random token;
  *  1. the phone's folders moved aside, the staged ones moved in (a failed move → the old folders go back);
- *  2. all rows in one transaction (a bad row rolls back → the old folders go back too);
- *  3. only then the old folders are deleted.
- * So any failure leaves the phone's rows and files as they were. This phone's own settings (onboarding, tips seen,
- * last backup) are kept; "Last backup" becomes the file's date when that is newer.
+ *  2. all rows in one transaction, the token among them (a bad row rolls back → the old folders go back too);
+ *  3. old folders and staging deleted, then the journal.
+ * Any failure leaves the phone's rows and files as they were; the app KILLED at any point is put right at the next
+ * start by recovery.ts (token in the database ⇒ finish, else ⇒ put the old folders back). This phone's own settings
+ * (onboarding, tips seen, last backup) are kept; "Last backup" becomes the file's date when that is newer.
  */
 export async function restoreBackup(deps: BackupDeps, opened: OpenedBackup, onStep?: OnStep): Promise<void> {
   const { db, files } = deps;
   onStep?.('restoring');
   files.deleteDir(RESTORE_OLD);
+  const journal: RestoreJournal = {
+    v: 1,
+    token: hex(deps.rng(8)),
+    roots: BACKUP_ROOTS.map((root) => ({ root, hadOld: files.list(root).length > 0, hasNew: files.list(`${RESTORE_STAGING}/${root}`).length > 0 })),
+  };
 
   // What has happened to each folder so far, to undo exactly that (a failed move-aside must not delete the folder).
   const aside: string[] = [];
@@ -252,10 +279,12 @@ export async function restoreBackup(deps: BackupDeps, opened: OpenedBackup, onSt
     }
     files.deleteDir(RESTORE_STAGING);
     files.deleteDir(RESTORE_OLD);
+    files.deleteFile(RESTORE_JOURNAL);
   };
   const resume = deps.suspendLive?.();
   try {
     try {
+      await writeJournal(files, journal);
       for (const root of BACKUP_ROOTS) {
         await files.moveDir(root, `${RESTORE_OLD}/${root}`);
         aside.push(root);
@@ -268,7 +297,7 @@ export async function restoreBackup(deps: BackupDeps, opened: OpenedBackup, onSt
     }
 
     const phone = getSettings(db) as unknown as Record<string, unknown>;
-    const keep = DEVICE_LOCAL_SETTINGS.map((key) => ({ key, value: JSON.stringify(phone[key]) }));
+    const keep = DEVICE_LOCAL_SETTINGS.map((key) => ({ key, value: JSON.stringify(key === 'restoreId' ? journal.token : phone[key]) }));
     const local = new Set<string>(DEVICE_LOCAL_SETTINGS);
     const settingsOf = (fromFile: { key: string; value: string }[]) => [...fromFile.filter((r) => typeof r.key === 'string' && typeof r.value === 'string' && !local.has(r.key)), ...keep];
     try {
@@ -279,6 +308,7 @@ export async function restoreBackup(deps: BackupDeps, opened: OpenedBackup, onSt
     }
     files.deleteDir(RESTORE_OLD);
     files.deleteDir(RESTORE_STAGING);
+    files.deleteFile(RESTORE_JOURNAL);
 
     const last = getSettings(db).lastBackupAt;
     const fileAt = clampToNow(opened.createdAt, deps.now?.() ?? new Date());

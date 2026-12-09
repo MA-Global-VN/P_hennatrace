@@ -3,7 +3,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 
 import { dumpAll } from '@/db/repos/data';
 import { listResults } from '@/db/repos/results';
-import { getSettings, updateSettings } from '@/db/repos/settings';
+import { DEVICE_LOCAL_SETTINGS, getSettings, updateSettings } from '@/db/repos/settings';
 import { completeOnboarding, markTipSeen } from '@/services/appSettings';
 import { makeTestDeps, type TestDeps } from '@/services/testing/fakes';
 import { loadTestSample } from '@/sample/testing';
@@ -51,7 +51,7 @@ async function make(p: Phone, opts: BackupOptions) {
 
 const open = (p: Phone, file: Uint8Array, password: string | null) => openBackup(p.backup, memSource(file), password);
 
-const LOCAL = ['onboarded', 'seenTips', 'lastBackupAt', 'lastBackupBytes', 'sampleLoaded'];
+const LOCAL: readonly string[] = DEVICE_LOCAL_SETTINGS;
 const appRows = (db: TestDeps['db']) => {
   const d = dumpAll(db);
   return { ...d, settings: d.settings.filter((s) => !LOCAL.includes(s.key)) };

@@ -7,7 +7,7 @@ import { makeBackupActions } from '@/backup/actions';
 import { BackupError } from '@/backup/format';
 import { backupFilesOf, makeFakeFolder, memOutputs, testRng } from '@/backup/testing/fakes';
 import { dumpAll } from '@/db/repos/data';
-import { getSettings } from '@/db/repos/settings';
+import { DEVICE_LOCAL_SETTINGS, getSettings } from '@/db/repos/settings';
 import { completeOnboarding, needsOnboarding } from '@/services/appSettings';
 import { deleteAllData, deleteConfirmed } from '@/services/housekeeping';
 import { makeTestDeps } from '@/services/testing/fakes';
@@ -16,7 +16,7 @@ import { loadTestSample } from '@/sample/testing';
 
 import { aboutText, backupErrorText, isWrongPassword, STEP_PROGRESS, stepText } from '../backupText';
 
-const PHONE_ONLY = ['onboarded', 'seenTips', 'lastBackupAt', 'lastBackupBytes', 'sampleLoaded'];
+const PHONE_ONLY: readonly string[] = DEVICE_LOCAL_SETTINGS;
 const appRows = (db: Parameters<typeof dumpAll>[0]) => {
   const d = dumpAll(db);
   return { ...d, settings: d.settings.filter((s) => !PHONE_ONLY.includes(s.key)) };
