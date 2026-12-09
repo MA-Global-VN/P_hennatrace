@@ -84,7 +84,7 @@ export function TraceScreen() {
   const ref = parseDesignRef(params.design);
   const settings = useSettings();
   const [mode, setMode] = useState<'hand' | 'paper'>(() => parseTraceMode(params.mode) ?? settings.defaultMode);
-  const { fixed, colors } = useTheme();
+  const { fixed, colors, scheme } = useTheme();
   const win = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
@@ -96,8 +96,12 @@ export function TraceScreen() {
   const winSize = useMemo<Size>(() => ({ width: win.width, height: win.height }), [win.width, win.height]);
   const overlay = useRememberedOverlay(ref, mode, winSize, stepCount);
   const { look, transform } = overlay;
-  const [liveOpacity, setLiveOpacity] = useState<number | null>(null);
-  const opacity = liveOpacity ?? look.opacity;
+  const opacity = look.opacity;
+  // The slider drives this on the UI thread while dragging (no re-render of the screen per move).
+  const opacitySV = useSharedValue(opacity / 100);
+  useEffect(() => {
+    opacitySV.set(opacity / 100);
+  }, [opacity, opacitySV]);
   const view = useSharedValue<Size>(winSize);
 
   // ---------------------------------------------------------------- camera
@@ -108,6 +112,8 @@ export function TraceScreen() {
   const [caps, setCaps] = useState<CameraCapabilities | null>(null);
   const [torch, setTorch] = useState(false);
   const [zoom, setZoom] = useState(1);
+  // Android can ask again after a first "Don't allow" (status stays not-determined): show "Camera is off" anyway (§6).
+  const [refused, setRefused] = useState(false);
 
   // ---------------------------------------------------------------- ui state
   const [pinned, setPinned] = useState(false);
@@ -234,11 +240,13 @@ export function TraceScreen() {
     ),
   );
 
+  const openLogged = useRef(false);
+  const shownReady = camStatus === 'running' && design.status === 'ready';
   useEffect(() => {
-    if (camStatus === 'running' && design.status === 'ready') traceLog(`open ${Date.now() - openedAt}ms (camera+design)`);
-    // only the first time both are ready
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [camStatus === 'running' && design.status === 'ready']);
+    if (!shownReady || openLogged.current) return;
+    openLogged.current = true;
+    traceLog(`open ${Date.now() - openedAt}ms (camera+design)`);
+  }, [shownReady, openedAt]);
 
   // Video made → S-09 (frames are already gone; the recorder keeps only the result).
   useEffect(() => {
@@ -339,7 +347,6 @@ export function TraceScreen() {
     if (m === mode) return;
     overlay.save();
     setMode(m);
-    setLiveOpacity(null);
     setFocus(null);
   };
 
@@ -408,7 +415,7 @@ export function TraceScreen() {
   }
 
   const panel: CameraPanel | null =
-    access === 'not-determined'
+    access === 'not-determined' && !refused
       ? 'ask'
       : access !== 'granted'
         ? 'off'
@@ -448,7 +455,7 @@ export function TraceScreen() {
               view={view}
               transform={transform}
               displayRotation={displayRotation}
-              opacity={opacity / 100}
+              opacity={opacitySV}
               showGrid={look.showGrid}
               lineColor={source.kind === 'svg' || !design.design.keepsPhoto ? lineColorHex(look.lineColor) : '#FFFFFF'}
             />
@@ -526,14 +533,8 @@ export function TraceScreen() {
             <OpacitySlider
               testID="opacity"
               value={opacity}
-              onChange={(v) => {
-                mark('opacity');
-                setLiveOpacity(v);
-              }}
-              onDone={(v) => {
-                overlay.setLook({ opacity: v });
-                setLiveOpacity(null);
-              }}
+              onLive={(v) => opacitySV.set(v / 100)}
+              onDone={(v) => overlay.setLook({ opacity: v })}
             />
             {stepCount > 1 ? (
               <StepRow
@@ -594,7 +595,7 @@ export function TraceScreen() {
       {panel ? (
         <CameraStatePanel
           kind={panel}
-          onAllow={() => void request()}
+          onAllow={() => void request().then((ok) => !ok && setRefused(true))}
           onOpenSettings={() => void openSettings()}
           onLightbox={toLightbox}
           onRetry={() => {
@@ -605,6 +606,7 @@ export function TraceScreen() {
         />
       ) : null}
 
+      {making ? <ForcedSystemBars surface={scheme} /> : null}
       {phase === 'making' ? (
         <MakingVideo
           percent={makingPercent(snap.progress)}

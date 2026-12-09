@@ -163,6 +163,29 @@ export function LightboxScreen() {
   const labels = stepLabelParts(design.design.stepNames, look.stepIndex);
   const stepLabel = labels.name ? t('trace:s05.step', labels) : t('trace:s05.stepShort', labels);
   const showWeight = design.design.kind === 'catalog';
+  // 320 dp or big text: Thin / Normal / Bold gets its own row (in the button row it cut to "Th… No… Bo…").
+  const weightRow = win.width < 360 || win.fontScale >= 1.3;
+  const weightSeg = (
+    <View accessibilityRole="radiogroup" accessibilityLabel={t('trace:s06.stroke')} style={styles.lseg}>
+      {WEIGHTS.map((w) => {
+        const on = look.strokeWidth === w;
+        return (
+          <Pressable
+            key={w}
+            testID={`weight-${w}`}
+            onPress={() => overlay.setLook({ strokeWidth: w })}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: on }}
+            style={[styles.lsegItem, on ? { backgroundColor: INK } : null]}
+          >
+            <Txt variant="caption" numberOfLines={1} maxFontSizeMultiplier={TRACE_TEXT_MAX} style={{ color: on ? '#FFFFFF' : INK, fontSize: 13 }}>
+              {t(`trace:s06.${w}`)}
+            </Txt>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
   const menuItems: MenuItem[] = [
     {
       key: 'reset',
@@ -265,6 +288,7 @@ export function LightboxScreen() {
               onAll={() => overlay.setLook({ showAll: !look.showAll })}
             />
           ) : null}
+          {showWeight && weightRow ? weightSeg : null}
           <View style={styles.tools}>
             <LbButton
               testID="lightbox-flip"
@@ -285,29 +309,7 @@ export function LightboxScreen() {
               on={look.showGrid}
               onPress={() => overlay.setLook({ showGrid: !look.showGrid })}
             />
-            {showWeight ? (
-              <View accessibilityRole="radiogroup" accessibilityLabel={t('trace:s06.stroke')} style={styles.lseg}>
-                {WEIGHTS.map((w) => {
-                  const on = look.strokeWidth === w;
-                  return (
-                    <Pressable
-                      key={w}
-                      testID={`weight-${w}`}
-                      onPress={() => overlay.setLook({ strokeWidth: w })}
-                      accessibilityRole="radio"
-                      accessibilityState={{ checked: on }}
-                      style={[styles.lsegItem, on ? { backgroundColor: INK } : null]}
-                    >
-                      <Txt variant="caption" numberOfLines={1} maxFontSizeMultiplier={TRACE_TEXT_MAX} style={{ color: on ? '#FFFFFF' : INK, fontSize: 13 }}>
-                        {t(`trace:s06.${w}`)}
-                      </Txt>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            ) : (
-              <View style={{ flex: 1 }} />
-            )}
+            {showWeight && !weightRow ? weightSeg : <View style={{ flex: 1 }} />}
             <LbButton
               testID="lightbox-lock"
               icon="lock"

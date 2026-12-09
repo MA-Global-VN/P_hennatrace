@@ -5,8 +5,8 @@
  */
 import { File } from 'expo-file-system';
 import { Image } from 'expo-image';
-import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { localDate } from '@/domain/dates';
@@ -46,12 +46,14 @@ export function SaveResultSheet({
   onSaved: (m: SaveMessage) => void;
 }) {
   const { colors, radius } = useTheme();
+  const win = useWindowDimensions();
   const settings = useSettings();
   const people = useForSuggestions('');
   const [today] = useState(() => localDate(new Date()));
   const [initial] = useState<ResultDraft>(() => newDraft(today, mode));
   const [draft, setDraft] = useState<ResultDraft>(initial);
   const [busy, setBusy] = useState<null | 'save' | 'photos'>(null);
+  const saving = useRef(false);
   const [zoom, setZoom] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const dirty = draftChanged(draft, initial);
@@ -62,18 +64,48 @@ export function SaveResultSheet({
   };
 
   const save = async (toPhotos: boolean) => {
-    if (busy) return;
+    // A double tap must not save twice (A006 B-70): the ref flips before React re-renders.
+    if (saving.current) return;
+    saving.current = true;
     setBusy(toPhotos ? 'photos' : 'save');
     setError(null);
     const { outcome, message } = await saveCapture({ kind: 'photo', fileUri: photo, designRef, draft }, toPhotos || settings.autoSaveToPhotos);
     setBusy(null);
     if (!outcome.ok) {
+      saving.current = false;
       setError(message.text);
       return;
     }
     haptics.success();
     onSaved(message);
   };
+
+  // Short screen or big text: a sticky footer would leave the fields no room — the buttons scroll after them.
+  const inlineButtons = win.height < 700 || win.fontScale >= 1.6;
+  const buttons = (
+    <View style={{ gap: 6 }}>
+      {error ? (
+        <Txt variant="bodySm" color="dangerText" accessibilityLiveRegion="polite">
+          {error}
+        </Txt>
+      ) : null}
+      <Button testID="save-result" label={t('trace:s08.save')} onPress={() => void save(false)} loading={busy === 'save'} disabled={!!busy} block />
+      <View style={styles.row}>
+        <Button
+          testID="save-photos"
+          label={t('trace:s08.saveAndPhotos')}
+          icon="download"
+          variant="secondary"
+          size="sm"
+          onPress={() => void save(true)}
+          loading={busy === 'photos'}
+          disabled={!!busy}
+          style={{ flexGrow: 1, flexBasis: 200 }}
+        />
+        <Button testID="retake" label={t('trace:s08.retake')} variant="ghost" size="sm" onPress={close} disabled={!!busy} style={{ flexGrow: 0 }} />
+      </View>
+    </View>
+  );
 
   return (
     <>
@@ -82,30 +114,7 @@ export function SaveResultSheet({
         onClose={close}
         dirty={dirty && !busy}
         discard={{ title: t('trace:s08.discardTitle'), body: t('trace:s08.discardBody') }}
-        footer={
-          <View style={{ gap: 6 }}>
-            {error ? (
-              <Txt variant="bodySm" color="dangerText" accessibilityLiveRegion="polite">
-                {error}
-              </Txt>
-            ) : null}
-            <Button testID="save-result" label={t('trace:s08.save')} onPress={() => void save(false)} loading={busy === 'save'} disabled={!!busy} block />
-            <View style={styles.row}>
-              <Button
-                testID="save-photos"
-                label={t('trace:s08.saveAndPhotos')}
-                icon="download"
-                variant="secondary"
-                size="sm"
-                onPress={() => void save(true)}
-                loading={busy === 'photos'}
-                disabled={!!busy}
-                style={{ flexGrow: 1, flexBasis: 200 }}
-              />
-              <Button testID="retake" label={t('trace:s08.retake')} variant="ghost" size="sm" onPress={close} disabled={!!busy} style={{ flexGrow: 0 }} />
-            </View>
-          </View>
-        }
+        footer={inlineButtons ? undefined : buttons}
       >
         <View style={styles.head}>
           <Pressable
@@ -127,6 +136,7 @@ export function SaveResultSheet({
           </View>
         </View>
         <ResultFields draft={draft} onChange={setDraft} people={people} today={today} />
+        {inlineButtons ? buttons : null}
       </Sheet>
       <PhotoZoom uri={photo} visible={zoom} onClose={() => setZoom(false)} />
     </>

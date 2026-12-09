@@ -48,7 +48,7 @@ export function ResultFields({
             label={t('trace:form.for')}
             accessibilityLabel={t('trace:form.for')}
             autoFocus
-            value={draft.person}
+            defaultValue={draft.person}
             onChangeText={(person) => set({ person })}
             placeholder={t('trace:form.personPlaceholder')}
             maxLength={MAX_PERSON_LENGTH + 10}
@@ -140,7 +140,7 @@ export function ResultFields({
 
       <TextField
         label={t('trace:form.note')}
-        value={draft.note}
+        defaultValue={draft.note}
         onChangeText={(note) => set({ note })}
         placeholder={t('trace:form.notePlaceholder')}
         multiline

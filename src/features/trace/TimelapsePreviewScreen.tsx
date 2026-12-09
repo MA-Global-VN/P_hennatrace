@@ -8,8 +8,8 @@ import { useEvent } from 'expo';
 import { File } from 'expo-file-system';
 import { router, Stack, useLocalSearchParams, useNavigation, usePreventRemove } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { localDate } from '@/domain/dates';
@@ -82,12 +82,14 @@ function Frame({ children }: { children: React.ReactNode }) {
 
 function Preview({ video, designRef }: { video: string; designRef: ReturnType<typeof parseDesignRef> }) {
   const { colors, radius, space } = useTheme();
+  const win = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const settings = useSettings();
   const people = useForSuggestions('');
   const [today] = useState(() => localDate(new Date()));
   const [draft, setDraft] = useState<ResultDraft>(() => newDraft(today, lastTraceMode()));
   const [busy, setBusy] = useState<null | 'save' | 'photos'>(null);
+  const saving = useRef(false);
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const navigation = useNavigation();
@@ -124,7 +126,9 @@ function Preview({ video, designRef }: { video: string; designRef: ReturnType<ty
   const leave = () => setExit({ action: 'back' });
 
   const save = async (toPhotos: boolean) => {
-    if (busy) return;
+    // A double tap must not save twice (A006 B-70): the ref flips before React re-renders.
+    if (saving.current) return;
+    saving.current = true;
     setBusy(toPhotos ? 'photos' : 'save');
     setError(null);
     player.pause();
@@ -134,6 +138,7 @@ function Preview({ video, designRef }: { video: string; designRef: ReturnType<ty
     );
     setBusy(null);
     if (!outcome.ok) {
+      saving.current = false;
       setError(message.text);
       return;
     }
@@ -141,6 +146,42 @@ function Preview({ video, designRef }: { video: string; designRef: ReturnType<ty
     showToast({ message: message.text, action: message.action });
     leave();
   };
+
+  // Short screen or big text: the buttons scroll after the fields instead of taking half the screen.
+  const inlineButtons = win.height < 700 || win.fontScale >= 1.6;
+  const buttons = (
+    <>
+      {error ? (
+        <Txt variant="bodySm" color="dangerText">
+          {error}
+        </Txt>
+      ) : null}
+      <Button testID="timelapse-save" label={t('trace:s09.save')} onPress={() => void save(false)} loading={busy === 'save'} disabled={!!busy} block />
+      <View style={styles.row}>
+        <Button
+          testID="timelapse-photos"
+          label={t('trace:s09.saveAndPhotos')}
+          icon="download"
+          variant="secondary"
+          size="sm"
+          onPress={() => void save(true)}
+          loading={busy === 'photos'}
+          disabled={!!busy}
+          style={{ flexGrow: 1, flexShrink: 0 }}
+        />
+        <Button
+          testID="timelapse-share"
+          label={t('trace:s09.share')}
+          icon="share"
+          variant="ghost"
+          size="sm"
+          disabled={!!busy}
+          onPress={() => void shareFile(video, { mimeType: 'video/mp4', UTI: 'public.mpeg-4' }).catch(() => undefined)}
+        />
+        <Button testID="timelapse-discard" label={t('trace:s09.discard')} variant="ghost" size="sm" disabled={!!busy} onPress={() => setAsking(true)} />
+      </View>
+    </>
+  );
 
   return (
     <View style={[styles.root, { backgroundColor: colors.paper, paddingTop: insets.top }]} testID="timelapse-screen">
@@ -177,38 +218,9 @@ function Preview({ video, designRef }: { video: string; designRef: ReturnType<ty
           </View>
         </Pressable>
         <ResultFields draft={draft} onChange={setDraft} people={people} today={today} />
+        {inlineButtons ? <View style={{ gap: 8, paddingBottom: insets.bottom }}>{buttons}</View> : null}
       </ScrollView>
-      <View style={[styles.footer, { borderTopColor: colors.line, paddingBottom: insets.bottom + 8 }]}>
-        {error ? (
-          <Txt variant="bodySm" color="dangerText">
-            {error}
-          </Txt>
-        ) : null}
-        <Button testID="timelapse-save" label={t('trace:s09.save')} onPress={() => void save(false)} loading={busy === 'save'} disabled={!!busy} block />
-        <View style={styles.row}>
-          <Button
-            testID="timelapse-photos"
-            label={t('trace:s09.saveAndPhotos')}
-            icon="download"
-            variant="secondary"
-            size="sm"
-            onPress={() => void save(true)}
-            loading={busy === 'photos'}
-            disabled={!!busy}
-            style={{ flexGrow: 1, flexBasis: 180 }}
-          />
-          <Button
-            testID="timelapse-share"
-            label={t('trace:s09.share')}
-            icon="share"
-            variant="ghost"
-            size="sm"
-            disabled={!!busy}
-            onPress={() => void shareFile(video, { mimeType: 'video/mp4', UTI: 'public.mpeg-4' }).catch(() => undefined)}
-          />
-          <Button testID="timelapse-discard" label={t('trace:s09.discard')} variant="ghost" size="sm" disabled={!!busy} onPress={() => setAsking(true)} />
-        </View>
-      </View>
+      {inlineButtons ? null : <View style={[styles.footer, { borderTopColor: colors.line, paddingBottom: insets.bottom + 8 }]}>{buttons}</View>}
       <ConfirmDialog
         visible={asking}
         title={t('trace:s09.discardTitle')}
@@ -241,5 +253,5 @@ const styles = StyleSheet.create({
   progressFill: { height: 4, borderRadius: 2, backgroundColor: '#FFFFFF' },
   badge: { position: 'absolute', right: 8, bottom: 8, backgroundColor: 'rgba(16,10,6,0.62)', borderRadius: 6, paddingHorizontal: 8, paddingVertical: 4 },
   footer: { paddingTop: 10, paddingHorizontal: 16, gap: 8, borderTopWidth: 1 },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center', justifyContent: 'flex-end' },
 });

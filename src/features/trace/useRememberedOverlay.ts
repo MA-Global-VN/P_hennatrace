@@ -13,6 +13,8 @@ import type { DesignRef } from '@/routes';
 import { appDeps } from '@/services/app';
 import { openOverlay, saveOverlay } from '@/services/trace';
 
+import { traceLog } from './traceLog';
+
 export type OverlayLook = Omit<OverlayState, keyof OverlayTransform>;
 
 export interface RememberedOverlay {
@@ -51,8 +53,9 @@ function persist(ref: DesignRef | null, mode: OverlayMode, look: OverlayLook, t:
   if (!ref) return;
   try {
     saveOverlay(appDeps, ref, mode, { ...look, ...t });
-  } catch {
-    // keep going
+  } catch (e) {
+    // keep going — the screen never breaks over a remembered position
+    traceLog(`saveOverlay failed ${String(e)}`);
   }
 }
 

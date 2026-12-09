@@ -88,11 +88,12 @@ function DarkButton({ label, onPress, icon, ghost, testID }: { label: string; on
 
 // ---------------------------------------------------------------- cards (`ht-tcard`)
 
-function TCard({ children, style, arrow }: { children: ReactNode; style: object; arrow?: 'right' | 'down' }) {
+function TCard({ children, style, arrow }: { children: ReactNode; style: object; arrow?: 'right' | 'rightLow' | 'down' }) {
   return (
     <View style={[styles.tcard, style]}>
       {children}
       {arrow === 'right' ? <View style={[styles.arrow, { right: -6, top: 18 }]} /> : null}
+      {arrow === 'rightLow' ? <View style={[styles.arrow, { right: -6, bottom: 18 }]} /> : null}
       {arrow === 'down' ? <View style={[styles.arrow, { bottom: -6, left: '50%', marginLeft: -7 }]} /> : null}
     </View>
   );
@@ -150,7 +151,8 @@ export function CoachMarks({ pinY, lockY, midY, onDismiss }: { pinY: number | nu
         </View>
       </TCard>
       {pinY != null ? (
-        <TCard style={{ position: 'absolute', right: 68, top: pinY - 4, width: 180 }} arrow="right">
+        // Bottom-aligned with the pin button (arrow low) so it never overlaps the lock card under it.
+        <TCard style={{ position: 'absolute', right: 68, top: pinY + 52, width: 180, transform: [{ translateY: '-100%' }] }} arrow="rightLow">
           <Txt variant="label" maxFontSizeMultiplier={TRACE_TEXT_MAX} style={{ color: '#2A1A10' }}>
             {t('trace:s05.coach.pinTitle')}
           </Txt>

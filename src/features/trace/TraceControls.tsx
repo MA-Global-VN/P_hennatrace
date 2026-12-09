@@ -12,7 +12,7 @@ import { cancelAnimation, Easing, useSharedValue, withTiming } from 'react-nativ
 import { LINE_COLOR_ORDER, MAX_OPACITY, MIN_OPACITY, type LineColor } from '@/domain/overlay';
 import { t } from '@/i18n';
 import { useTheme } from '@/theme';
-import { ColorSwatch, Icon, TraceButton, Txt, type IconName } from '@/ui';
+import { ColorSwatch, haptics, Icon, TraceButton, Txt, type IconName } from '@/ui';
 
 import { HoldToUnlock, lineColorHex, UNLOCK_HOLD_MS } from './model';
 
@@ -26,15 +26,17 @@ function TText({
   style,
   variant = 'label',
   numberOfLines,
+  max = TRACE_TEXT_MAX,
 }: {
   children: ReactNode;
   style?: object | null;
   variant?: 'label' | 'bodySm' | 'caption';
   numberOfLines?: number;
+  max?: number;
 }) {
   const { fixed } = useTheme();
   return (
-    <Txt variant={variant} numberOfLines={numberOfLines} maxFontSizeMultiplier={TRACE_TEXT_MAX} style={[{ color: fixed.traceInk }, style]}>
+    <Txt variant={variant} numberOfLines={numberOfLines} maxFontSizeMultiplier={max} style={[{ color: fixed.traceInk }, style]}>
       {children}
     </Txt>
   );
@@ -99,7 +101,7 @@ export function TopBar({
               style={[styles.segItem, on ? { backgroundColor: fixed.traceInk } : null]}
             >
               <Icon name={m} size={16} color={on ? '#1A0F08' : fixed.traceInk} />
-              <TText variant="caption" style={on ? { color: '#1A0F08' } : null}>
+              <TText variant="caption" max={1.15} style={on ? { color: '#1A0F08' } : null}>
                 {t(m === 'hand' ? 'trace:s05.hand' : 'trace:s05.paper')}
               </TText>
             </Pressable>
@@ -238,42 +240,40 @@ export function Palette({ value, onPick, top, onClose }: { value: LineColor; onP
 
 // ---------------------------------------------------------------- bottom bar
 
-export function OpacitySlider({
-  value,
-  onChange,
-  onDone,
-  testID,
-}: {
-  value: number;
-  onChange: (v: number) => void;
-  onDone: (v: number) => void;
-  testID?: string;
-}) {
+/**
+ * Opacity 10–100 % (`ht-op`, % always shown — mockup). While dragging only this bar re-renders: `onLive` feeds the
+ * overlay directly (a SharedValue on the UI thread); `onDone` commits (saved) when the finger lifts.
+ */
+export function OpacitySlider({ value, onLive, onDone, testID }: { value: number; onLive: (v: number) => void; onDone: (v: number) => void; testID?: string }) {
   const { fixed, radius } = useTheme();
   const [width, setWidth] = useState(1);
-  const last = useRef(value);
+  const [drag, setDrag] = useState<number | null>(null);
+  const shown = drag ?? value;
   const toValue = (x: number) => Math.round(MIN_OPACITY + (Math.min(width, Math.max(0, x)) / Math.max(1, width)) * (MAX_OPACITY - MIN_OPACITY));
-  const set = (x: number) => {
+  const last = useRef<number | null>(null);
+  const move = (x: number) => {
     const v = toValue(x);
-    if (v !== last.current) {
-      last.current = v;
-      onChange(v);
-    }
+    if (v === last.current) return;
+    last.current = v;
+    onLive(v);
+    setDrag(v);
   };
   const pan = usePanGesture({
     runOnJS: true,
     minDistance: 0,
-    onBegin: (e) => set(e.x),
-    onUpdate: (e) => set(e.x),
-    onFinalize: () => onDone(last.current),
+    onBegin: (e) => move(e.x),
+    onUpdate: (e) => move(e.x),
+    onFinalize: () => {
+      const v = last.current;
+      last.current = null;
+      setDrag(null);
+      if (v != null) onDone(v);
+    },
   });
-  useEffect(() => {
-    last.current = value;
-  }, [value]);
-  const frac = (value - MIN_OPACITY) / (MAX_OPACITY - MIN_OPACITY);
+  const frac = (shown - MIN_OPACITY) / (MAX_OPACITY - MIN_OPACITY);
   const step = (d: number) => {
     const v = Math.min(MAX_OPACITY, Math.max(MIN_OPACITY, value + d));
-    onChange(v);
+    onLive(v);
     onDone(v);
   };
   return (
@@ -287,7 +287,7 @@ export function OpacitySlider({
           accessible
           accessibilityRole="adjustable"
           accessibilityLabel={t('trace:s05.opacity')}
-          accessibilityValue={{ min: MIN_OPACITY, max: MAX_OPACITY, now: value, text: t('trace:s05.opacityValue', { value }) }}
+          accessibilityValue={{ min: MIN_OPACITY, max: MAX_OPACITY, now: shown, text: t('trace:s05.opacityValue', { value: shown }) }}
           accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
           onAccessibilityAction={(e) => step(e.nativeEvent.actionName === 'increment' ? 5 : -5)}
         >
@@ -296,7 +296,7 @@ export function OpacitySlider({
           <View style={[styles.thumb, { left: `${frac * 100}%` }]} />
         </View>
       </GestureDetector>
-      <TText style={styles.pc}>{t('trace:s05.opacityValue', { value })}</TText>
+      <TText style={styles.pc}>{t('trace:s05.opacityValue', { value: shown })}</TText>
     </View>
   );
 }
@@ -530,10 +530,16 @@ export function LockLayer({
 }) {
   const { fixed } = useTheme();
   const progress = useSharedValue(0);
+  // The 2 s hold only arms the unlock (ring full + haptic); the layer goes when the finger lifts. Removing it while the
+  // finger is still down left Android's touch responder on a dead view and swallowed the next tap (Back, Hide…).
+  const armed = useRef(false);
   const [hold] = useState(() => new HoldToUnlock(() => {}));
   useEffect(() => {
-    hold.setOnDone(onUnlock);
-  }, [hold, onUnlock]);
+    hold.setOnDone(() => {
+      armed.current = true;
+      haptics.tick();
+    });
+  }, [hold]);
   useEffect(() => () => hold.release(), [hold]);
   const path = useMemo(() => {
     // Circle starting at 12 o'clock, clockwise (the ring fills from the top like the mockup).
@@ -543,11 +549,17 @@ export function LockLayer({
   }, []);
   const light = tone === 'light';
   const start = () => {
+    armed.current = false;
     hold.press();
     cancelAnimation(progress);
     progress.set(withTiming(1, { duration: UNLOCK_HOLD_MS, easing: Easing.linear }));
   };
   const end = () => {
+    if (armed.current) {
+      armed.current = false;
+      onUnlock();
+      return;
+    }
     if (hold.holding) {
       hold.release();
       onTouchElsewhere();
