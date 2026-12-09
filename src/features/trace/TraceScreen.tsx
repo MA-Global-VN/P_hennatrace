@@ -42,7 +42,9 @@ import {
   makingPercent,
   recordingClock,
   recordingPhase,
+  slowCaptureNote,
   stepLabelParts,
+  type PaceFields,
   tipsToShow,
 } from './model';
 import { SaveResultSheet } from './SaveResultSheet';
@@ -52,6 +54,7 @@ import { CaptureRow, FocusMark, LockLayer, OpacitySlider, Palette, PausedBanner,
 import { setLastTraceMode } from './session';
 import { traceLog } from './traceLog';
 import { designSource, useTraceDesign } from './useTraceDesign';
+import { useMakingLeft } from './useMakingLeft';
 import { useRememberedOverlay } from './useRememberedOverlay';
 
 type Dialog = null | 'storage' | 'leave' | 'cancelMaking' | 'discardFailed' | 'limit';
@@ -85,6 +88,13 @@ export function TraceScreen() {
   const ref = parseDesignRef(params.design);
   const settings = useSettings();
   const [mode, setMode] = useState<'hand' | 'paper'>(() => parseTraceMode(params.mode) ?? settings.defaultMode);
+  // A deep link into an open S-05 swaps the params in place: follow its mode too, not only its design.
+  const [linkMode, setLinkMode] = useState(params.mode);
+  if (linkMode !== params.mode) {
+    setLinkMode(params.mode);
+    const m = parseTraceMode(params.mode);
+    if (m) setMode(m);
+  }
   const { fixed, colors, scheme } = useTheme();
   const win = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -186,6 +196,11 @@ export function TraceScreen() {
   );
   const snap = tl.snapshot;
   const phase = recordingPhase(snap);
+  // §3.8: 2D's snapshot.etaMs / intervalMs when present (wt/2d-camera), else local estimates.
+  const pace: typeof snap & PaceFields = snap;
+  const localLeft = useMakingLeft(phase === 'making', snap.progress);
+  const makingLeft = phase === 'making' ? (pace.etaMs ?? localLeft) : null;
+  const slowEvery = phase === 'recording' ? slowCaptureNote(snap, settings.timelapseIntervalMs) : null;
   const recording = isRecordingSession(phase);
   const making = phase === 'making' || phase === 'failed';
   const thumbRef = useRef<string | null>(null);
@@ -583,7 +598,7 @@ export function TraceScreen() {
         </View>
       ) : null}
 
-      {recording && !screenLocked ? <RecPill clock={recordingClock(snap)} paused={phase !== 'recording'} top={hidden ? insets.top + 8 : barBottom} /> : null}
+      {recording && !screenLocked ? <RecPill clock={recordingClock(snap)} paused={phase !== 'recording'} top={hidden ? insets.top + 8 : barBottom} slowEvery={slowEvery} /> : null}
       {phase === 'pausedBackground' && !screenLocked ? <PausedBanner top={barBottom + 44} onResume={() => tl.recorder?.resume()} /> : null}
 
       {!screenLocked && !hidden && !capture && tip === 'safety' ? <SafetyCard top={barBottom + 30} onDismiss={dismissSafety} /> : null}
@@ -617,6 +632,7 @@ export function TraceScreen() {
       {phase === 'making' ? (
         <MakingVideo
           percent={makingPercent(snap.progress)}
+          leftMs={makingLeft}
           {...makingEstimate(snap.elapsedMs, settings.timelapseIntervalMs)}
           onCancel={() => setDialog('cancelMaking')}
         />

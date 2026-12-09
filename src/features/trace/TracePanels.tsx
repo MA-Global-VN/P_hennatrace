@@ -11,6 +11,7 @@ import { t } from '@/i18n';
 import { useTheme } from '@/theme';
 import { Button, EmptyState, Icon, Txt, type IconName } from '@/ui';
 
+import { leftMinutes } from './model';
 import { TRACE_TEXT_MAX } from './TraceControls';
 
 // ---------------------------------------------------------------- permission / camera states
@@ -215,7 +216,20 @@ export function TraceMenu({ visible, items, top, onClose }: { visible: boolean; 
 
 // ---------------------------------------------------------------- making the video (S-09 "Đang ghép")
 
-export function MakingVideo({ percent, minutes, seconds, onCancel }: { percent: number; minutes: number; seconds: number; onCancel: () => void }) {
+export function MakingVideo({
+  percent,
+  leftMs = null,
+  minutes,
+  seconds,
+  onCancel,
+}: {
+  percent: number;
+  /** Time left (product.md §3.8 "42% · about 3 min left"); null = too early to say. */
+  leftMs?: number | null;
+  minutes: number;
+  seconds: number;
+  onCancel: () => void;
+}) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const r = 70;
@@ -250,6 +264,13 @@ export function MakingVideo({ percent, minutes, seconds, onCancel }: { percent: 
         <Txt variant="title" align="center">
           {t('trace:s09.making')}
         </Txt>
+        {leftMs === null ? null : (
+          <Txt testID="making-left" variant="label" align="center">
+            {leftMinutes(leftMs) === 0
+              ? t('trace:s09.makingLeftSoon', { percent })
+              : t('trace:s09.makingLeft', { percent, count: leftMinutes(leftMs) })}
+          </Txt>
+        )}
         <Txt color="inkMuted" align="center">
           {t('trace:s09.makingBody', { minutes: t('trace:s09.minutes', { count: minutes }), seconds })}
         </Txt>

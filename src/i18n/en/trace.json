@@ -105,7 +105,8 @@
     "photosDenied": "Can't save to Photos — allow it in Settings",
     "photosFailed": "Couldn't save to Photos",
     "openSettings": "Settings",
-    "saveFailed": "Couldn't save. Try again."
+    "saveFailed": "Couldn't save. Try again.",
+    "slowCapture": "Capturing every {{seconds}} s on this phone"
   },
   "s06": {
     "title": "Lightbox",
@@ -136,6 +137,9 @@
     "title": "Timelapse",
     "making": "Making your timelapse…",
     "makingPercent": "{{value}}%",
+    "makingLeft_one": "{{percent}}% · about {{count}} min left",
+    "makingLeft_other": "{{percent}}% · about {{count}} min left",
+    "makingLeftSoon": "{{percent}}% · less than a minute left",
     "makingBody": "{{minutes}} of tracing → about {{seconds}} s of video. Keep the app open.",
     "cancel": "Cancel",
     "cancelTitle": "Discard this timelapse?",

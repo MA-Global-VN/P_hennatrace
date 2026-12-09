@@ -14,12 +14,16 @@ import {
   compactControls,
   HoldToUnlock,
   isRecordingSession,
+  leftMinutes,
   makingEstimate,
+  makingLeftMs,
   makingPercent,
   recordingClock,
   recordingPhase,
   savedToastKey,
   saveWithPhotos,
+  slowCaptureNote,
+  slowCaptureSeconds,
   stepLabelParts,
   stepView,
   tipsToShow,
@@ -193,6 +197,23 @@ describe('recording phases on S-05 (§3.8)', () => {
     expect(makingPercent(0.42)).toBe(42);
     expect(makingPercent(1)).toBe(99);
     expect(makingPercent(Number.NaN)).toBe(0);
+  });
+
+  it('§3.8 time left while making (local pace until 2D) and the slow-phone capture note', () => {
+    expect(makingLeftMs(0.02, 10_000)).toBeNull(); // too early
+    expect(makingLeftMs(0.5, 1_000)).toBeNull();
+    expect(makingLeftMs(0.42, 126_000)).toBeCloseTo(174_000, -3); // 42 % after 2:06 → ~2:54 left
+    expect(leftMinutes(174_000)).toBe(3);
+    expect(leftMinutes(59_000)).toBe(0);
+    // chosen 0.5 s; the phone manages 0.7 s
+    expect(slowCaptureSeconds(500, 60_000, 85)).toBe('0.7');
+    expect(slowCaptureSeconds(500, 60_000, 119)).toBeNull(); // keeps up
+    expect(slowCaptureSeconds(500, 4_000, 5)).toBeNull(); // too few frames to tell
+    expect(slowCaptureSeconds(1000, 120_000, 80)).toBe('1.5');
+    // 2D's measured interval wins once the snapshot has it
+    expect(slowCaptureNote({ elapsedMs: 60_000, frames: 119, requestedIntervalMs: 500, intervalMs: 700 }, 500)).toBe('0.7');
+    expect(slowCaptureNote({ elapsedMs: 60_000, frames: 85, requestedIntervalMs: 500, intervalMs: 500 }, 500)).toBeNull();
+    expect(slowCaptureNote({ elapsedMs: 60_000, frames: 85 }, 500)).toBe('0.7');
   });
 });
 

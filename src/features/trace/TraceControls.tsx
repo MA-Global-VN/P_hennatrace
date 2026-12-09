@@ -447,19 +447,29 @@ export function CaptureRow({
 
 // ---------------------------------------------------------------- recording
 
-export function RecPill({ clock, paused, top }: { clock: string; paused: boolean; top: number }) {
+/** slowEvery: the phone can't keep the chosen interval → "Capturing every 0.7 s on this phone" under the pill (§3.8). */
+export function RecPill({ clock, paused, top, slowEvery = null }: { clock: string; paused: boolean; top: number; slowEvery?: string | null }) {
   const { fixed, radius } = useTheme();
   return (
-    <View
-      testID="rec-pill"
-      accessibilityLiveRegion="none"
-      accessibilityLabel={t(paused ? 'trace:s05.pausedLabel' : 'trace:s05.recLabel', { clock })}
-      style={[styles.rec, { top, backgroundColor: fixed.traceScrim, borderRadius: radius.pill }]}
-    >
+    <View style={[styles.recWrap, { top }]} pointerEvents="none">
       <View
-        style={[styles.recDot, paused ? { backgroundColor: 'transparent', borderWidth: 2, borderColor: fixed.traceInk } : { backgroundColor: fixed.record }]}
-      />
-      <TText style={styles.recTxt}>{clock}</TText>
+        testID="rec-pill"
+        accessibilityLiveRegion="none"
+        accessibilityLabel={t(paused ? 'trace:s05.pausedLabel' : 'trace:s05.recLabel', { clock })}
+        style={[styles.rec, { backgroundColor: fixed.traceScrim, borderRadius: radius.pill }]}
+      >
+        <View
+          style={[styles.recDot, paused ? { backgroundColor: 'transparent', borderWidth: 2, borderColor: fixed.traceInk } : { backgroundColor: fixed.record }]}
+        />
+        <TText style={styles.recTxt}>{clock}</TText>
+      </View>
+      {slowEvery ? (
+        <View testID="slow-capture" style={[styles.recNote, { backgroundColor: fixed.traceScrim, borderRadius: radius.pill }]}>
+          <TText variant="caption" style={{ textAlign: 'center' }}>
+            {t('trace:s05.slowCapture', { seconds: slowEvery })}
+          </TText>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -647,7 +657,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  rec: { position: 'absolute', alignSelf: 'center', minHeight: 34, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8, zIndex: 5 },
+  recWrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center', gap: 6, zIndex: 5 },
+  rec: { minHeight: 34, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  recNote: { paddingHorizontal: 10, paddingVertical: 3, maxWidth: '86%' },
   recDot: { width: 10, height: 10, borderRadius: 5 },
   recTxt: { fontSize: 15, fontVariant: ['tabular-nums'] },
   banner: {

@@ -154,6 +154,11 @@ describe('S-05 controls', () => {
     expect(all(root)).toContain('03:24');
     expect(byId(root, 'rec-pill').props.accessibilityLabel).toBe('Recording 03:24');
   });
+
+  it('slow phone: "Capturing every 0.7 s on this phone" under the pill (§3.8)', async () => {
+    const root = await render(<RecPill clock="01:00" paused={false} top={80} slowEvery="0.7" />);
+    expect(all(root)).toContain('Capturing every 0.7 s on this phone');
+  });
 });
 
 describe('screen lock (§3.5)', () => {
@@ -222,6 +227,11 @@ describe('S-05 states', () => {
       expect(s).toContain('Making your timelapse…');
       expect(s).toContain('12 min of tracing → about 24 s of video. Keep the app open.');
     }
+    const left = all(await render(<MakingVideo percent={42} leftMs={174_000} minutes={12} seconds={24} onCancel={cancel} />));
+    expect(left).toContain('42% · about 3 min left');
+    expect(all(await render(<MakingVideo percent={97} leftMs={5_000} minutes={12} seconds={24} onCancel={cancel} />))).toContain(
+      '97% · less than a minute left',
+    );
     const failed = await render(<MakingFailed onRetry={jest.fn()} onDiscard={jest.fn()} />);
     const s = all(failed);
     expect(s).toContain('Couldn’t make the video');
