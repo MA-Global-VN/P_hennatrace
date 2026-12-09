@@ -12,6 +12,8 @@ export type TimelapseResult = {
   skipped: number;
 };
 
+export type PreparedImage = { path: string; width: number; height: number; sourceWidth: number; sourceHeight: number };
+
 export type TimelapseProgress = { progress: number; frames: number; total: number };
 
 /**
@@ -34,6 +36,11 @@ export interface HennaTimelapseNative {
   finish(outPath: string, fps: number, longSide: number): Promise<TimelapseResult>;
   /** Stateless encode of the given files (frames recovered after the app was killed). */
   encode(framePaths: string[], outPath: string, fps: number, longSide: number): Promise<TimelapseResult>;
+  /**
+   * Imported photo (file / content URI) → upright JPEG at `dst`, long side ≤ maxLongSide, decoded without a
+   * full-size bitmap (48 MP photos don't run out of memory). `sourceWidth/Height` = original upright size.
+   */
+  prepareImage(src: string, dst: string, maxLongSide: number, quality: number): Promise<PreparedImage>;
   addListener(event: 'onProgress', listener: (e: TimelapseProgress) => void): EventSubscription;
 }
 

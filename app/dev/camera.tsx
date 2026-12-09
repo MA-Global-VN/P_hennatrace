@@ -56,7 +56,14 @@ export default function DevCameraScreen() {
 }
 
 function Bench() {
-  const { auto } = useLocalSearchParams<{ auto?: string }>();
+  const { auto, overlay: overlayParam, jsbusy, grid: gridParam } = useLocalSearchParams<{
+    auto?: string;
+    overlay?: string;
+    jsbusy?: string;
+    grid?: string;
+  }>();
+  /** `?overlay=0`: camera only (A/B the overlay's cost); `?jsbusy=1`: block the JS thread while animating. */
+  const showOverlay = overlayParam !== '0';
   const { access, request, openSettings } = useCameraAccess();
   const camera = useRef<HennaCameraHandle>(null);
   const [status, setStatus] = useState<string>('—');
@@ -327,6 +334,30 @@ function Bench() {
   // Self-test for the emulator / A13 (no touches needed).
   const autoRan = useRef(false);
   useEffect(() => {
+    if (auto === 'anim' && !autoRan.current && access === 'granted' && status === 'running') {
+      autoRan.current = true;
+      // fps run: 12 s of continuous pinch/twist-like motion on the UI thread, optionally with the JS thread blocked.
+      void (async () => {
+        if (gridParam === '1') setGrid(true);
+        await new Promise((r) => setTimeout(r, 2500));
+        log(`anim start overlay=${showOverlay ? 1 : 0} jsbusy=${jsbusy === '1' ? 1 : 0}`);
+        setAnimating(true);
+        let busy: ReturnType<typeof setInterval> | null = null;
+        if (jsbusy === '1') {
+          busy = setInterval(() => {
+            const end = Date.now() + 400;
+            while (Date.now() < end) {
+              // spin: JS thread busy 400 ms of every 500 ms
+            }
+          }, 500);
+        }
+        await new Promise((r) => setTimeout(r, 12_500));
+        if (busy) clearInterval(busy);
+        setAnimating(false);
+        log('anim done');
+      })();
+      return;
+    }
     if ((auto !== '1' && auto !== '2') || autoRan.current || access !== 'granted' || status !== 'running' || !tl.recorder) return;
     autoRan.current = true;
     if (auto === '2') {
@@ -355,7 +386,7 @@ function Bench() {
       await runLineArt();
       log('auto done');
     })();
-  }, [auto, access, status, tl.recorder, caps, takePhoto, burnIn, runLineArt, frameStats, encode10Minutes]);
+  }, [auto, access, status, tl.recorder, caps, takePhoto, burnIn, runLineArt, frameStats, encode10Minutes, gridParam, jsbusy, showOverlay]);
 
   const toggleLock = () => {
     const v = !lockedUi;
@@ -393,11 +424,12 @@ function Bench() {
             zoom={zoom}
             onStatus={(s: CameraStatus, d?: string) => {
               setStatus(s);
-              if (d) log('camera', s, d);
+              if (s === 'running' || d) log('camera', s, d ?? '');
             }}
             onCapabilities={setCaps}
             onViewSize={onViewSize}
           />
+          {showOverlay ? (
           <DesignOverlay
             source={source}
             design={design}
@@ -408,6 +440,7 @@ function Bench() {
             showGrid={grid}
             lineColor={lineColor}
           />
+          ) : null}
         </View>
       </GestureDetector>
 

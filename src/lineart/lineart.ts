@@ -9,7 +9,11 @@ import {
   type SkSurface,
 } from '@shopify/react-native-skia';
 
-import { detailToParams, processSize } from './params';
+import { File, Paths } from 'expo-file-system';
+
+import { HennaTimelapse } from '../../modules/henna-timelapse';
+
+import { detailToParams, LINEART_MAX_LONG_SIDE, processSize } from './params';
 
 /**
  * Photo → line art on the GPU (product.md §3.9): grey → blur → line detection → threshold by Detail → black lines on
@@ -65,12 +69,46 @@ export type LineArtOptions = {
   maxLongSide: number;
 };
 
-/** Decodes an image file / content URI into Skia. */
+/** Decodes an image file / content URI into Skia at full size — only for images known to be small. */
 export async function loadImage(uri: string): Promise<SkImage> {
   const data = await Skia.Data.fromURI(uri);
   const img = Skia.Image.MakeImageFromEncoded(data);
   if (!img) throw new Error('unreadable image');
   return img;
+}
+
+export type LineArtSource = {
+  image: SkImage;
+  /** Upright size of the original photo (S-07 "too small" check uses this). */
+  sourceWidth: number;
+  sourceHeight: number;
+};
+
+let prepCount = 0;
+
+/**
+ * An imported photo (any size, EXIF-rotated, file or content URI) as a Skia image with long side ≤ maxLongSide.
+ * The native module decodes it already reduced, so a 48 MP photo never becomes a ~192 MB bitmap (§3.9).
+ * Falls back to a full decode when the native module is missing (old dev build, Jest).
+ */
+export async function loadImageForLineArt(uri: string, maxLongSide = LINEART_MAX_LONG_SIDE): Promise<LineArtSource> {
+  if (!HennaTimelapse) {
+    const image = await loadImage(uri);
+    return { image, sourceWidth: image.width(), sourceHeight: image.height() };
+  }
+  const dst = new File(Paths.cache, `lineart-src-${Date.now()}-${prepCount++}.jpg`);
+  const r = await HennaTimelapse.prepareImage(uri, dst.uri, maxLongSide, 92);
+  try {
+    const image = await loadImage(`file://${r.path}`);
+    return { image, sourceWidth: r.sourceWidth, sourceHeight: r.sourceHeight };
+  } finally {
+    // The Skia image holds the decoded pixels; the temporary JPEG can go.
+    try {
+      if (dst.exists) dst.delete();
+    } catch {
+      // cache folder — the OS cleans it eventually
+    }
+  }
 }
 
 function cpu(s: SkSurface): SkImage {

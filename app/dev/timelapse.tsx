@@ -5,12 +5,13 @@ import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { loadImage, makeLineArt } from '@/lineart/lineart';
+import { loadImage, loadImageForLineArt, makeLineArt } from '@/lineart/lineart';
 import { DETAIL_DEFAULT, LINEART_MAX_LONG_SIDE, PREVIEW_LONG_SIDE } from '@/lineart/params';
 import { devPatternArtSize, devPatternSvg, makeTestPhotos } from '@/lineart/testPhotos';
 import { renderOverlayRGBA } from '@/overlay/renderOverlay';
 import { fitTransformW } from '@/overlay/math';
-import { TIMELAPSE_FPS, VIDEO_LONG_EDGE } from '@/timelapse/recorder';
+import { frameFileName, TIMELAPSE_FPS, VIDEO_LONG_EDGE } from '@/timelapse/recorder';
+import { cleanupOrphanFrames } from '@/timelapse/useTimelapse';
 
 import { HennaTimelapse } from '../../modules/henna-timelapse';
 
@@ -19,6 +20,10 @@ import { HennaTimelapse } from '../../modules/henna-timelapse';
  * the native henna-timelapse module (session API + stateless encode + cancel), runs line art and the overlay
  * burn-in renderer, plays the MP4. Writes everything to cache/2d-selftest.json (CI reads the app container) and logs
  * "[2D] selftest …". `hennatrace://dev/timelapse?auto=1`. Release builds only with EXPO_PUBLIC_DEV_BENCH=1.
+ * Stress modes (lane 2D perf, report in cache/2d-<mode>.json):
+ *   ?auto=long&n=3600 — n frames on disk (real recorder folders) → session encode, progress every 10 %;
+ *   ?auto=big          — line art from cache/big12.jpg / big48.jpg (pushed by adb) through prepareImage;
+ *   ?auto=cleanup      — cleanupOrphanFrames() after the app was killed mid-recording / mid-encode.
  */
 const BENCH = __DEV__ || process.env.EXPO_PUBLIC_DEV_BENCH === '1';
 const FRAMES = 90;
@@ -163,17 +168,108 @@ async function run(report: Report): Promise<void> {
   dir.delete();
 }
 
+/** Long recording on disk: 90 drawn frames copied to n files in cache/timelapse-frames/s-long, encoded like the recorder does. */
+async function runLong(report: Report, n: number): Promise<void> {
+  const native = HennaTimelapse;
+  if (!native) throw new Error('HennaTimelapse native module missing');
+  const root = new Directory(Paths.cache, 'timelapse-frames');
+  const dir = new Directory(root, 's-long');
+  if (dir.exists) dir.delete();
+  dir.create({ intermediates: true });
+  const srcDir = new Directory(Paths.cache, 'selftest-frames-src');
+  if (!srcDir.exists) srcDir.create({ intermediates: true });
+  const src = drawFrames(srcDir, 90);
+  let t = performance.now();
+  native.start(dir.uri);
+  for (let i = 0; i < n; i++) {
+    const f = new File(dir, frameFileName(i));
+    new File(src[i % src.length]!).copy(f);
+    native.addFrame(f.uri);
+  }
+  report.frames = n;
+  report.writeFramesMs = Math.round(performance.now() - t);
+  const marks: string[] = [];
+  const t0 = performance.now();
+  const sub = native.addListener('onProgress', (e) => {
+    const pct = Math.round(e.progress * 100);
+    if (pct % 10 === 0 && !marks.some((m) => m.startsWith(`${pct}%`))) {
+      marks.push(`${pct}% ${Math.round(performance.now() - t0)}ms`);
+      log('long progress', pct, Math.round(performance.now() - t0));
+    }
+  });
+  const outDir = new Directory(Paths.cache, 'timelapse-out');
+  if (!outDir.exists) outDir.create({ intermediates: true });
+  const out = new File(outDir, 'long.mp4');
+  t = performance.now();
+  try {
+    const r = await native.finish(out.uri, TIMELAPSE_FPS, VIDEO_LONG_EDGE);
+    report.encode = { ...r, ms: Math.round(performance.now() - t), bytes: out.size };
+  } finally {
+    sub.remove();
+    report.progress = marks;
+    native.reset();
+    dir.delete();
+    report.framesLeft = dir.exists;
+  }
+}
+
+/** Line art from big photos pushed by adb (12 MP / 48 MP): decode reduced, preview ≤ 300 ms. */
+async function runBig(report: Report): Promise<void> {
+  const out: Record<string, unknown> = {};
+  for (const name of ['big12.jpg', 'big48.jpg']) {
+    const f = new File(Paths.cache, name);
+    if (!f.exists) {
+      out[name] = 'missing';
+      continue;
+    }
+    const a = performance.now();
+    const src = await loadImageForLineArt(f.uri);
+    const b = performance.now();
+    const prev = makeLineArt(src.image, { detail: DETAIL_DEFAULT, maxLongSide: PREVIEW_LONG_SIDE });
+    const c = performance.now();
+    const times: number[] = [];
+    for (const d of [3, 5, 8, 10]) {
+      const t = performance.now();
+      makeLineArt(src.image, { detail: d, maxLongSide: PREVIEW_LONG_SIDE });
+      times.push(Math.round(performance.now() - t));
+    }
+    const e = performance.now();
+    const full = makeLineArt(src.image, { detail: DETAIL_DEFAULT, maxLongSide: LINEART_MAX_LONG_SIDE });
+    const png = full.encodeToBytes(ImageFormat.PNG, 100);
+    out[name] = {
+      source: `${src.sourceWidth}x${src.sourceHeight}`,
+      decoded: `${src.image.width()}x${src.image.height()}`,
+      prepareMs: Math.round(b - a),
+      firstPreviewMs: Math.round(c - b),
+      previewMs: times,
+      preview: `${prev.width()}x${prev.height()}`,
+      fullMs: Math.round(performance.now() - e),
+      pngKB: Math.round(png.length / 1024),
+    };
+  }
+  report.big = out;
+}
+
+const MODES: Record<string, (r: Report, n: number) => Promise<void>> = {
+  '1': (r) => run(r),
+  long: (r, n) => runLong(r, n),
+  big: (r) => runBig(r),
+  cleanup: async (r) => {
+    r.cleaned = cleanupOrphanFrames();
+  },
+};
+
 export default function DevTimelapseScreen() {
   if (!BENCH) return <Redirect href="/" />;
   return <SelfTest />;
 }
 
 function SelfTest() {
-  const { auto } = useLocalSearchParams<{ auto?: string }>();
+  const { auto, n } = useLocalSearchParams<{ auto?: string; n?: string }>();
   const [report, setReport] = useState<Report>({});
   const [state, setState] = useState<'idle' | 'running' | 'done' | 'failed'>('idle');
   const started = useRef(false);
-  const videoUri = state === 'done' ? new File(Paths.cache, 'selftest-session.mp4').uri : null;
+  const videoUri = state === 'done' && auto === '1' ? new File(Paths.cache, 'selftest-session.mp4').uri : null;
   const player = useVideoPlayer(videoUri, (p) => {
     p.loop = true;
     p.muted = true;
@@ -194,11 +290,13 @@ function SelfTest() {
   }, [player, videoUri]);
 
   useEffect(() => {
-    if (auto !== '1' || started.current) return;
+    const mode = auto ? MODES[auto] : undefined;
+    if (!mode || started.current) return;
     started.current = true;
     setState('running');
-    const r: Report = { startedAt: new Date().toISOString() };
-    void run(r)
+    const r: Report = { mode: auto, startedAt: new Date().toISOString() };
+    const file = auto === '1' ? '2d-selftest.json' : `2d-${auto}.json`;
+    void mode(r, Math.max(1, Number(n) || 3600))
       .then(() => {
         r.result = 'ok';
         setState('done');
@@ -208,11 +306,11 @@ function SelfTest() {
         setState('failed');
       })
       .finally(() => {
-        writeReport(r);
+        writeReport(r, file);
         setReport({ ...r });
         log(JSON.stringify(r));
       });
-  }, [auto]);
+  }, [auto, n]);
 
   return (
     <ScrollView contentContainerStyle={styles.pad}>
@@ -229,9 +327,9 @@ function SelfTest() {
   );
 }
 
-function writeReport(r: Report) {
+function writeReport(r: Report, name = '2d-selftest.json') {
   try {
-    const f = new File(Paths.cache, '2d-selftest.json');
+    const f = new File(Paths.cache, name);
     f.create({ overwrite: true });
     f.write(JSON.stringify(r, null, 1));
   } catch {

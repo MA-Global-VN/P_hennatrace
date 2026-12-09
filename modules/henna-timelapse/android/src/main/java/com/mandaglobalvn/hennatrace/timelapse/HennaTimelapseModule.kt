@@ -9,6 +9,8 @@ import kotlin.concurrent.thread
 /**
  * Timelapse (product.md §3.8): JPEG frames written by JS → silent H.264 MP4, no ffmpeg.
  *
+ * Also prepareImage(): imported photos decoded straight to ≤ 2 048 px (line art, §3.9).
+ *
  * Session API (one recording at a time): start(dir) → addFrame(path)… → finish(outPath, fps, longSide).
  * The frame list survives a failed finish so JS can offer "Try again"; `encode(paths, …)` is the stateless form for
  * frames found on disk after the app was killed. cancel() is a plain Function (JS thread) so it is not queued behind
@@ -64,6 +66,25 @@ class HennaTimelapseModule : Module() {
 
     AsyncFunction("encode") { framePaths: List<String>, outPath: String, fps: Int, longSide: Int, promise: Promise ->
       runEncode(framePaths.map { stripScheme(it) }, outPath, fps, longSide, promise)
+    }
+
+    /** Imported photo → upright JPEG, long side ≤ maxLongSide, decoded without the full-size bitmap (§3.9). */
+    AsyncFunction("prepareImage") { src: String, dst: String, maxLongSide: Int, quality: Int, promise: Promise ->
+      val ctx = appContext.reactContext
+      if (ctx == null) {
+        promise.reject("ERR_NO_CONTEXT", "No React context", null)
+        return@AsyncFunction
+      }
+      thread(name = "henna-image-prep", isDaemon = true) {
+        try {
+          val r = ImagePrep.prepare(ctx, src, dst, maxLongSide.coerceIn(64, 8192), quality)
+          promise.resolve(
+            mapOf("path" to r.path, "width" to r.width, "height" to r.height, "sourceWidth" to r.sourceWidth, "sourceHeight" to r.sourceHeight),
+          )
+        } catch (e: Throwable) {
+          promise.reject("ERR_IMAGE", e.message ?: e.javaClass.simpleName, e)
+        }
+      }
     }
   }
 

@@ -21,9 +21,17 @@ function framesRoot(): Directory {
   return d;
 }
 
+const OUTPUT_DIR = 'timelapse-out';
+
+function outputDir(): Directory {
+  const d = new Directory(Paths.cache, OUTPUT_DIR);
+  if (!d.exists) d.create({ intermediates: true, idempotent: true });
+  return d;
+}
+
 /**
- * Orphaned frames (the app was killed while recording / before "Try again") — call once at app start (§3.8).
- * Skips `keep` (a session still in use).
+ * Orphaned frames and half-written videos (the app was killed while recording / encoding, or before "Try again")
+ * — call once at app start (§3.8). Skips `keep` (a session still in use). Returns how many entries were removed.
  */
 export function cleanupOrphanFrames(keep?: string): number {
   let n = 0;
@@ -32,6 +40,18 @@ export function cleanupOrphanFrames(keep?: string): number {
       if (keep && plain(entry.uri).replace(/\/$/, '') === plain(keep).replace(/\/$/, '')) continue;
       entry.delete();
       n++;
+    }
+  } catch {
+    // nothing to clean
+  }
+  try {
+    // The encoders write ".<name>.part" (Android) / ".<name>.part.mp4" (iOS) and rename when done.
+    for (const entry of outputDir().list()) {
+      const name = decodeURIComponent(plain(entry.uri).replace(/\/$/, '').split('/').pop() ?? '');
+      if (name.startsWith('.') && name.includes('.part')) {
+        entry.delete();
+        n++;
+      }
     }
   } catch {
     // nothing to clean
@@ -93,11 +113,7 @@ function makeDeps(capture: DepsHolder): RecorderDeps | null {
       }
     },
     makeOutputPath: () => {
-      const dir = capture.deps.outputDir?.() ?? (() => {
-        const d = new Directory(Paths.cache, 'timelapse-out');
-        if (!d.exists) d.create({ intermediates: true, idempotent: true });
-        return plain(d.uri);
-      })();
+      const dir = capture.deps.outputDir?.() ?? plain(outputDir().uri);
       return `${plain(dir).replace(/\/$/, '')}/timelapse-${Date.now()}.mp4`;
     },
     native: {

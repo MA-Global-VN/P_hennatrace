@@ -71,6 +71,17 @@ public class HennaTimelapseModule: Module {
     AsyncFunction("encode") { (framePaths: [String], outPath: String, fps: Int, longSide: Int, promise: Promise) in
       self.run(framePaths.map { Self.plainPath($0) }, outPath, fps, longSide, promise)
     }
+
+    /** Imported photo → upright JPEG, long side ≤ maxLongSide, decoded as a thumbnail (never full size, §3.9). */
+    AsyncFunction("prepareImage") { (src: String, dst: String, maxLongSide: Int, quality: Int, promise: Promise) in
+      DispatchQueue.global(qos: .userInitiated).async {
+        do {
+          promise.resolve(try Self.prepareImage(src: src, dst: dst, maxLongSide: min(8192, max(64, maxLongSide)), quality: quality))
+        } catch {
+          promise.reject("ERR_IMAGE", String(describing: error))
+        }
+      }
+    }
   }
 
   private func isEncoding() -> Bool {
@@ -149,6 +160,36 @@ public class HennaTimelapseModule: Module {
     let width: Int
     let height: Int
     let skipped: Int
+  }
+
+  static func prepareImage(src: String, dst: String, maxLongSide: Int, quality: Int) throws -> [String: Any] {
+    let url = URL(fileURLWithPath: plainPath(src))
+    guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+      let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+      let w0 = props[kCGImagePropertyPixelWidth] as? Int, let h0 = props[kCGImagePropertyPixelHeight] as? Int
+    else { throw EncodeError.writer("unreadable image") }
+    let orientation = props[kCGImagePropertyOrientation] as? Int ?? 1
+    let swapped = orientation >= 5 && orientation <= 8
+    let opts: [CFString: Any] = [
+      kCGImageSourceCreateThumbnailFromImageAlways: true,
+      kCGImageSourceCreateThumbnailWithTransform: true,
+      kCGImageSourceThumbnailMaxPixelSize: min(max(w0, h0), maxLongSide),
+      kCGImageSourceShouldCacheImmediately: true,
+    ]
+    guard let img = CGImageSourceCreateThumbnailAtIndex(source, 0, opts as CFDictionary) else {
+      throw EncodeError.writer("cannot decode image")
+    }
+    let outURL = URL(fileURLWithPath: plainPath(dst))
+    try? FileManager.default.createDirectory(at: outURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+    guard let dest = CGImageDestinationCreateWithURL(outURL as CFURL, "public.jpeg" as CFString, 1, nil) else {
+      throw EncodeError.writer("cannot write \(outURL.path)")
+    }
+    CGImageDestinationAddImage(dest, img, [kCGImageDestinationLossyCompressionQuality: Double(min(100, max(1, quality))) / 100.0] as CFDictionary)
+    guard CGImageDestinationFinalize(dest) else { throw EncodeError.writer("cannot write jpeg") }
+    return [
+      "path": outURL.path, "width": img.width, "height": img.height,
+      "sourceWidth": swapped ? h0 : w0, "sourceHeight": swapped ? w0 : h0,
+    ]
   }
 
   static func plainPath(_ p: String) -> String {
