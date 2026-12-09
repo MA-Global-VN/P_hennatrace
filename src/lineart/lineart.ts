@@ -165,9 +165,8 @@ export function encodePng(img: SkImage): Uint8Array {
   return img.encodeToBytes(ImageFormat.PNG, 100);
 }
 
-/** Writes the PNG next to the app's other files; returns the file URI. */
+/** Writes the PNG (replacing any file there) and resolves once it is on disk; returns the file URI. */
 export async function saveLineArtPng(img: SkImage, fileUri: string): Promise<string> {
-  const { File } = await import('expo-file-system');
   const f = new File(fileUri);
   if (f.exists) f.delete();
   f.create({ intermediates: true });
