@@ -10,6 +10,7 @@ import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
 import android.media.MediaMuxer
+import android.util.Log
 import java.io.File
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -29,6 +30,7 @@ object Mp4Encoder {
 
   private const val MIME = MediaFormat.MIMETYPE_VIDEO_AVC
   private const val TIMEOUT_US = 10_000L
+  private const val TAG = "HennaTimelapse"
 
   /** Output size: long side ≤ longSide (no upscale), both sides multiples of 16 (encoder-safe). */
   fun outputSize(srcW: Int, srcH: Int, longSide: Int): Pair<Int, Int> {
@@ -176,7 +178,12 @@ object Mp4Encoder {
 
   /** Decodes at the smallest power-of-two sample that still covers the output (fast + low memory). */
   private fun decode(path: String, w: Int, h: Int, rotate: Boolean): Bitmap? {
-    val b = boundsOf(path) ?: return null
+    val b = boundsOf(path)
+    if (b == null) {
+      val f = File(path)
+      Log.w(TAG, "skip frame (no bounds): $path exists=${f.exists()} size=${f.length()}")
+      return null
+    }
     val (tw, th) = if (rotate) Pair(h, w) else Pair(w, h)
     var sample = 1
     while (b.first / (sample * 2) >= tw && b.second / (sample * 2) >= th) sample *= 2
@@ -184,7 +191,12 @@ object Mp4Encoder {
       inSampleSize = sample
       inPreferredConfig = Bitmap.Config.ARGB_8888
     }
-    return try { BitmapFactory.decodeFile(path, o) } catch (_: Throwable) { null }
+    return try {
+      BitmapFactory.decodeFile(path, o).also { if (it == null) Log.w(TAG, "skip frame (decode null): $path") }
+    } catch (e: Throwable) {
+      Log.w(TAG, "skip frame (${e.javaClass.simpleName}): $path ${e.message}")
+      null
+    }
   }
 
   /** Scale-to-cover (centre crop) into w×h, rotated 90° clockwise when encoding a portrait frame as landscape. */
