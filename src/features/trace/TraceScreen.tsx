@@ -39,12 +39,12 @@ import {
   isRecordingSession,
   lineColorHex,
   makingEstimate,
+  makingLeftMs,
   makingPercent,
   recordingClock,
   recordingPhase,
   slowCaptureNote,
   stepLabelParts,
-  type PaceFields,
   tipsToShow,
 } from './model';
 import { dropTempFile, SaveResultSheet } from './SaveResultSheet';
@@ -54,7 +54,6 @@ import { CaptureRow, FocusMark, LockLayer, OpacitySlider, Palette, PausedBanner,
 import { setLastTraceMode } from './session';
 import { traceLog } from './traceLog';
 import { designSource, useTraceDesign } from './useTraceDesign';
-import { useMakingLeft } from './useMakingLeft';
 import { useRememberedOverlay } from './useRememberedOverlay';
 
 type Dialog = null | 'storage' | 'leave' | 'cancelMaking' | 'discardFailed' | 'limit';
@@ -204,11 +203,9 @@ export function TraceScreen() {
   );
   const snap = tl.snapshot;
   const phase = recordingPhase(snap);
-  // §3.8: 2D's snapshot.etaMs / intervalMs when present (wt/2d-camera), else local estimates.
-  const pace: typeof snap & PaceFields = snap;
-  const localLeft = useMakingLeft(phase === 'making', snap.progress);
-  const makingLeft = phase === 'making' ? (pace.etaMs ?? localLeft) : null;
-  const slowEvery = phase === 'recording' ? slowCaptureNote(snap, settings.timelapseIntervalMs) : null;
+  // §3.8: 2D's ETA while making the video and the interval it really manages while recording.
+  const makingLeft = phase === 'making' ? makingLeftMs(snap) : null;
+  const slowEvery = phase === 'recording' ? slowCaptureNote(snap) : null;
   const recording = isRecordingSession(phase);
   const making = phase === 'making' || phase === 'failed';
   const thumbRef = useRef<string | null>(null);
