@@ -5,7 +5,7 @@
  * the screen can't be left (Back → "Backup in progress"). All work goes through `backupActions` (src/backup).
  */
 import { useFocusEffect, usePreventRemove, useRouter } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -16,7 +16,7 @@ import { Button, ConfirmDialog, Icon, IconButton, ListGroup, ListRow, Note, Prog
 
 import { dayLabel } from '../results/labels';
 import { AppBar, COLUMN_MAX, Page } from './AppBar';
-import { aboutText, backupErrorText, isWrongPassword, STEP_PROGRESS, stepText } from './backupText';
+import { aboutText, backupErrorText, isWrongPassword, progressOf, STEP_PROGRESS, stepText } from './backupText';
 
 type Ask =
   | null
@@ -38,7 +38,22 @@ export function BackupScreen() {
   const [mode, setMode] = useState<'backup' | 'restore' | null>(null);
   const [ask, setAsk] = useState<Ask>(null);
   const [restorePw, setRestorePw] = useState('');
+  // Real byte progress (format 2 streams): 0…1, null = not known yet → the step's position.
+  const [pct, setPct] = useState<number | null>(null);
   const running = useRef(false);
+  const onProgress = useCallback((done: number, total: number) => {
+    const p = progressOf(done, total);
+    // At most one re-render per whole percent.
+    setPct((old) => (p === null || old === null || Math.floor(p * 100) !== Math.floor(old * 100) ? p : old));
+  }, []);
+  // An opened backup waits in the staging folder until "Replace" / "No": leaving the screen counts as No.
+  const staged = useRef(false);
+  useEffect(
+    () => () => {
+      if (staged.current) backupActions.cancelRestore();
+    },
+    [],
+  );
 
   const measure = useCallback((videos: boolean) => {
     try {
@@ -56,12 +71,14 @@ export function BackupScreen() {
     running.current = true;
     setMode(m);
     setStep(null);
+    setPct(null);
     return true;
   };
   const end = () => {
     running.current = false;
     setMode(null);
     setStep(null);
+    setPct(null);
   };
   const fail = (e: unknown, during: 'backup' | 'restore') => {
     end();
@@ -75,7 +92,7 @@ export function BackupScreen() {
     const opts = { includeVideos, password: password || null };
     let out: BackUpResult;
     try {
-      out = where === 'folder' ? await backupActions.backUpToFolder(opts, setStep) : await backupActions.backUpAndShare(opts, setStep);
+      out = where === 'folder' ? await backupActions.backUpToFolder(opts, setStep, onProgress) : await backupActions.backUpAndShare(opts, setStep, onProgress);
     } catch (e) {
       return fail(e, 'backup');
     }
@@ -103,9 +120,13 @@ export function BackupScreen() {
 
   const openFile = async (file: PickedFile, pw: string | null) => {
     if (!begin('restore')) return;
+    // The password dialog closes while the file is read and checked (tens of seconds for a big backup): the progress
+    // bar under it stays visible; a wrong password opens it again with the error.
+    setAsk(null);
     try {
-      const opened = await backupActions.open(file, pw, setStep);
+      const opened = await backupActions.open(file, pw, setStep, onProgress);
       end();
+      staged.current = true;
       setAsk({ kind: 'replace', opened });
     } catch (e) {
       end();
@@ -120,12 +141,14 @@ export function BackupScreen() {
   const replace = async (opened: OpenedBackup) => {
     setAsk(null);
     if (!begin('restore')) return;
+    staged.current = false; // restore uses (and clears) the staging folder
     try {
       await backupActions.restore(opened, setStep);
     } catch (e) {
       return fail(e, 'restore');
     }
     end();
+    measure(includeVideos); // "About … MB" is now the restored data's size
     showToast({ message: t('settings:s14.restored'), icon: 'check' });
   };
 
@@ -182,8 +205,18 @@ export function BackupScreen() {
 
         {busy ? (
           <View style={{ gap: space[2], marginTop: space[1] }} accessibilityLiveRegion="polite">
-            <Txt variant="label">{step ? stepText(step) : mode === 'restore' ? stepText('reading') : stepText('packing')}</Txt>
-            <ProgressBar value={step ? STEP_PROGRESS[step] : 0.08} accessibilityLabel={step ? stepText(step) : undefined} />
+            <View style={styles.stepRow}>
+              <Txt variant="label" style={{ flex: 1 }}>
+                {step ? stepText(step) : mode === 'restore' ? stepText('reading') : stepText('packing')}
+              </Txt>
+              {pct !== null && step !== 'restoring' ? (
+                <Txt variant="label" color="inkMuted" testID="backup-percent">{`${Math.floor(pct * 100)}%`}</Txt>
+              ) : null}
+            </View>
+            <ProgressBar
+              value={pct !== null && step !== 'restoring' ? pct : STEP_PROGRESS[step ?? (mode === 'restore' ? 'reading' : 'packing')]}
+              accessibilityLabel={step ? stepText(step) : undefined}
+            />
             <Txt variant="bodySm" color="inkMuted">
               {t('settings:s14.keepOpen')}
             </Txt>
@@ -257,7 +290,8 @@ export function BackupScreen() {
         confirmLabel={t('settings:s14.replace')}
         destructive
         onCancel={() => {
-          // The file was checked and its photos staged: "No" removes them (2C format 2).
+          // "No": the staged photos / videos go; the phone's data was never touched.
+          staged.current = false;
           backupActions.cancelRestore();
           setAsk(null);
         }}
@@ -272,6 +306,7 @@ export function BackupScreen() {
 const styles = StyleSheet.create({
   body: { paddingHorizontal: 16, width: '100%', maxWidth: COLUMN_MAX, alignSelf: 'center' },
   big: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16 },
+  stepRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   tile: { width: 56, height: 56, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   flat: { marginHorizontal: 0 },
 });
