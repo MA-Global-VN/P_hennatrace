@@ -3,7 +3,7 @@
 > Brief tĩnh của app. **≤ 60 dòng, không ghi lịch sử** (lịch sử ở git + `memory/sessions/`).
 > Tiến độ: `CHECKLIST.md` · Kế hoạch phase + phiên con: `PLAN.md` · Tính năng: `product.md` · Test: `TESTCASES.md` · Lỗi: `BUGS.md`.
 
-**Đang ở:** Bước 2 — Phương vẽ mockup ở Claude Design ∥ làn 2A khung (2026-12-08)
+**Đang ở:** Bước 3 — làn màn 3C (vẽ) đang làm; 3B/3D việc đuôi; đã tick theme, lõi camera, F-01–05, F-16–18, F-20, F-21 (2026-12-09)
 
 ## Brief
 - **Mã app / thư mục:** `A002-henna` → `apps/A002-henna/` (dùng lại số A002 của A002-vigon đã xoá — Phương cho phép 8/12)
@@ -36,6 +36,10 @@
 - Test: `npm test` · Kiểm: `npm run check` (tsc + lint + jest) · Cài máy: `npx expo run:android` (dev) — chốt ở khung 2A
 
 ## Lưu ý dễ vấp của app (mỗi ý 1 dòng)
+- iOS QA chạy ở repo cá nhân `phamphuongphuongnd/A002-qa-ios` (nhánh `qa-ios/<làn>`), KHÔNG ở repo tổ chức; ảnh Maestro 2.x phải dùng `--test-output-dir`.
+- expo-file-system 58: write/move/copy là async — luôn await (lint no-floating-promises đã bật).
+- A13 là armeabi-v7a (32-bit); adb không dây hay rớt → Phương bật lại Wireless debugging.
+- Máy Windows: nhiều máy ảo + Metro làm cạn bộ nhớ ảo → kiểm ≥ 8 GB trống trước Gradle; build `--no-daemon --max-workers=2`.
 - Máy ảo Android có camera ảo (cảnh 3D) — đủ thử overlay/chụp/timelapse; iOS simulator KHÔNG có camera → phần camera iOS ⏭ tới khi có máy.
 - Vẽ trên da (tay cong, ánh sáng) chỉ Phương thử thật được; ảnh store chỉ dùng kết quả thật.
 - Mẫu SVG phải nhẹ (giới hạn số nét/điểm) để overlay 60 fps trên A13.
