@@ -45,7 +45,7 @@
 - [x] F-21 S-19 Delete all data — 3D 6d38196, 51186a4 (gộp dev ac12628); máy ảo ✅ gõ DELETE → xoá file + DB → Onboarding, bàn phím không che; iOS ⏳
 - [ ] Lỗi: ghi/chuyển file không await (expo-file-system 58 async) ở `src/backup/native.ts`, `src/services/native/expoFiles.ts` → mất file khi khôi phục / mất khung timelapse — 2C đang sửa + lint no-floating-promises
 - [ ] Lỗi: khôi phục file sao lưu 130 MB hết bộ nhớ (đọc cả file vào RAM) → sao lưu/khôi phục theo luồng — 2C
-- [ ] Nghi rò bộ nhớ S-12: vào/ra 10 lần mỗi vòng PSS +25–30 MB/vòng, heap Hermes 84→104 MB (bản dev, máy ảo) → đo bản release; S-11 cuộn 500 kết quả +1–2 MB/lượt — 3D
+- [x] Nghi rò bộ nhớ S-12 → KHÔNG rò ở bản release (3D 2d3a535, máy ảo): S-11→S-12→Back ×60, PSS 127→181–188 rồi chững, nghỉ → 170 MB; Views về 260; mức tăng ở bản dev là do chế độ dev. Mượt p90: Settings 34 ms, S-11 cuộn 38 ms, S-12 vuốt 24 ms; 0 FATAL/ANR/OOM
 - [x] Hiệu năng S-13: "Using N MB" với 500 kết quả 2,1 s → 0,1 s (3D 33e30c7, máy ảo; gộp dev ac12628)
 - [ ] Trước đóng: cài mới bản release A13 (khoá dịch thô, màn trắng), biên thời gian, test "backup cũ", chữ 100–200 %
 - [ ] Phương thử vẽ thật trên tay + trên giấy (A13)
