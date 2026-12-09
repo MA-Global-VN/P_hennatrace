@@ -32,13 +32,15 @@
 - [x] F-02/03 S-02 Library + S-03 Filters (tìm, chip, sắp xếp, rỗng) — 3B (gộp dev); máy ảo ✅ tìm "lot" = 4, palm+wrist+easy = 8, sort, rỗng, Clear all, tối, 200 %; lọc/tìm < 2 ms/phím (jest); iOS ✅ iOS run 48226533592 (lỗi ♡ iOS đã sửa 9f94f21) · còn: gfxinfo cuộn lưới (đo ở lượt A13)
 - [x] F-04 Thẻ dịp + S-02a Collection — 3B (gộp dev); máy ảo ✅; iOS ✅ iOS run 48226533592 · S-02a có tab bar (3B c47e4f9, 2101618) — máy ảo ✅ thử lại: thẻ dịp + deep link đều có tab bar, Back đúng; mở 393–451 ms
 - [x] F-05 S-04 Pattern detail (+ S-04b My design) — 3B (gộp dev); máy ảo ✅ Steps, ♡, Drawing on, 3 nút vẽ, Your results → S-12, S-04b Rename/Delete; iOS ✅ S-04 sáng/tối/chữ lớn iOS run 48226533592; S-04b iOS ⏭
-- [ ] F-06/07 S-05 Trace: camera + mẫu đè, cử chỉ, độ mờ, màu, Hand/Paper, nhớ trạng thái
-- [ ] F-08/09 Bước mẫu + lưới đối xứng + lật (S-05, S-06)
-- [ ] F-10 Khoá vị trí + khoá màn (giữ 2 s, Back Android)
-- [ ] F-11 Đèn, zoom camera, chạm lấy nét, khoá AE/AF, quyền camera (giải thích / từ chối / bận)
-- [ ] F-12 Chụp + S-08 Save result
-- [ ] F-13 Timelapse: quay / tạm dừng / ra nền / ghép + S-09
-- [ ] F-14 S-06 Lightbox (độ sáng tối đa, độ dày nét)
+- [x] F-06/07 S-05 Trace: camera + mẫu đè, cử chỉ, độ mờ, màu, Hand/Paper, nhớ trạng thái — 3C (gộp dev) 81b0a3a, 517fbb1, 7f54190; máy ảo ✅ kéo, ghim, độ mờ, 4 màu, Hand⇄Paper, nhớ trạng thái qua thoát–mở, link đổi mode; mở S-05 0,6–0,7 s (lạnh 1,05 s), kéo p90 34 ms; A13 ✅ mẫu đè 54–60 fps · còn: pinch/xoay 2 ngón (Phương), iOS run 48255743435
+- [x] F-08/09 Bước mẫu + lưới đối xứng + lật (S-05, S-06) — 3C (gộp dev); máy ảo ✅ ‹ › All, lưới, lật ở cả hai màn; đổi bước/màu 58–102 ms
+- [x] F-10 Khoá vị trí + khoá màn (giữ 2 s, Back Android) — 3C (gộp dev); máy ảo ✅ chạm/Back → nhắc, giữ 1 s không mở, 2 s mở khi nhấc tay, ghim chặn kéo
+- [x] F-11 Đèn, zoom, chạm lấy nét, khoá AE/AF, quyền camera — 3C (gộp dev) + 2D dff7cbc; máy ảo ✅ quyền hỏi → Don't allow → "Camera is off" → Lightbox, zoom/đèn ẩn theo khả năng máy; A13 ✅ đèn, chạm lấy nét giữ > 15 s, khoá AE/AF (lock3A aeLock=true)
+- [x] F-12 Chụp + S-08 Save result — 3C (gộp dev) 237be38 (ResultForm 3D); máy ảo ✅ sheet, lịch, chip, Discard, tối, 200 %/320 dp, giết app lúc lưu → dọn ảnh dở, dữ liệu cũ đủ; chụp 0,4–0,6 s, lưu + Photos 0,6–0,7 s; A13 ✅ chụp 1,23 s + in mẫu
+- [ ] Lỗi hiệu năng: bấm chụp → S-08 lúc lạnh 1,3–1,9 s (> 1 s; ấm 0,75 s) — 3C
+- [ ] Lỗi: vị trí mẫu nhớ theo dp tuyệt đối → đổi cỡ màn (xoay chia đôi / máy khác sau khôi phục) bị lệch tâm — lưu theo tỉ lệ khung (2C + 3C)
+- [x] F-13 Timelapse: quay / tạm dừng / ra nền / ghép + S-09 — 3C (gộp dev) 8821351; máy ảo ✅ quay 10 phút, Home → "Paused" + Resume, ghép 24 s → S-09 phát, lưu, Discard, "less than a minute left", giết app lúc ghép → dọn sạch; PSS 462→667 MB lúc quay rồi đi ngang; A13 ✅ ghép 236 khung 32 s, nhịp 0,5 s tự hạ "every 0.6s on this phone", ETA sát thực tế · còn: khung native nhanh (2D 16555d7, đang đo A13)
+- [x] F-14 S-06 Lightbox (độ sáng tối đa, độ dày nét) — 3C (gộp dev); máy ảo ✅ hướng dẫn lần đầu, bước, lưới, Bold, khoá, sáng 1.0 khi vào và trả lại khi ra, 320 dp; 20 vòng vào/ra S-05 + nền PSS phẳng 477→498→477 MB, 0 crash/ANR
 - [ ] F-15 S-07 Import → nét (chọn / chụp, cắt, Detail, Invert, Keep photo) · ✅ phần xong (3D … 746a53c, 2d3a535; máy ảo): chọn ảnh, cắt, xoay, line art THẬT (nét đen / Invert / Keep photo), lưu PNG 2048 → Favorites; xem trước 89–231 ms, lưu 509 ms, 48 MP +69 MB · còn: "Take a photo" (cần máy có camera: emulator-5570 hoặc A13), iOS run 48223094980
 - [x] F-16 S-10 Favorites + My designs — 3B (gộp dev); máy ảo ✅ cả hai đoạn, rỗng, ⋯ Rename/Delete; iOS ✅ iOS run 48226533592 · máy ảo: 100 mẫu nhập hiện đủ, mở S-10 432 ms; 20 vòng S-02→S-04→Favorites PSS 434→451 MB đi ngang (không rò), 0 crash/ANR
 - [x] F-17 S-11 My henna + S-12 Result detail (sửa, chia sẻ, lưu Ảnh, xoá) — 3D d8484f7, 51186a4, 1989e57, 313e3ec (gộp dev); thumb video từ khung cuối MP4; máy ảo ✅ đủ luồng; 500 kết quả lọc < 1 ms, cuộn p90 46 ms; iOS ⏳ run 48213410882; theo dõi PSS 600→674 MB (bản dev) khi đo A13 release
