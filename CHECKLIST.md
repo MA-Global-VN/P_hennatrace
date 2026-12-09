@@ -29,7 +29,7 @@
 - [x] Theme từ token mockup + icon / splash + UI kit — 3A (gộp dev); Android máy ảo ✅ font Fraunces/Figtree, sáng/tối, splash (dev client); iOS ✅ run 48031968523 + iOS run 48226533592
 - [x] F-01 S-01 Onboarding — 3B 7e755d2, a05f403 (gộp dev 581080b); máy ảo ✅ 3 trang, Skip/Next/Start, cài mới → S-01, Back thoát đúng, 200 %/320 dp; iOS ✅ iOS run 48226533592
 - [x] F-02/03 S-02 Library + S-03 Filters (tìm, chip, sắp xếp, rỗng) — 3B (gộp dev); máy ảo ✅ tìm "lot" = 4, palm+wrist+easy = 8, sort, rỗng, Clear all, tối, 200 %; lọc/tìm < 2 ms/phím (jest); iOS ✅ iOS run 48226533592 (lỗi ♡ iOS đã sửa 9f94f21) · còn: gfxinfo cuộn lưới (đo ở lượt A13)
-- [x] F-04 Thẻ dịp + S-02a Collection — 3B (gộp dev); máy ảo ✅; iOS ✅ iOS run 48226533592 · còn: giữ tab bar trên S-02a như mockup (3B)
+- [x] F-04 Thẻ dịp + S-02a Collection — 3B (gộp dev); máy ảo ✅; iOS ✅ iOS run 48226533592 · S-02a có tab bar (3B c47e4f9, gộp dev) — chưa thử lại máy ảo
 - [x] F-05 S-04 Pattern detail (+ S-04b My design) — 3B (gộp dev); máy ảo ✅ Steps, ♡, Drawing on, 3 nút vẽ, Your results → S-12, S-04b Rename/Delete; iOS ✅ S-04 sáng/tối/chữ lớn iOS run 48226533592; S-04b iOS ⏭
 - [ ] F-06/07 S-05 Trace: camera + mẫu đè, cử chỉ, độ mờ, màu, Hand/Paper, nhớ trạng thái
 - [ ] F-08/09 Bước mẫu + lưới đối xứng + lật (S-05, S-06)
@@ -43,7 +43,7 @@
 - [x] F-17 S-11 My henna + S-12 Result detail (sửa, chia sẻ, lưu Ảnh, xoá) — 3D d8484f7, 51186a4, 1989e57, 313e3ec (gộp dev); thumb video từ khung cuối MP4; máy ảo ✅ đủ luồng; 500 kết quả lọc < 1 ms, cuộn p90 46 ms; iOS ⏳ run 48213410882; theo dõi PSS 600→674 MB (bản dev) khi đo A13 release
 - [x] F-18 S-13 Settings — 3D bdbf55e, 33e30c7 (gộp dev ac12628); máy ảo ✅ đủ dòng, tối, chữ 200 %; iOS ⏳
 - [x] F-19 S-14 Backup & restore — 3D 1d7e62d, 51186a4, 71bbeb1, 110c5c3 + 2C sao lưu luồng (gộp dev); máy ảo release ✅ đủ luồng: Share / Save to a folder (Documents) / có-không mật khẩu / sai mật khẩu / No giữ dữ liệu / Replace → 500 kết quả, ghi đè cùng ngày 1 file; 43 MB ~15 s mỗi chiều (2,7–2,8 MB/s, codec native); 0 FATAL/ANR; iOS ⏳ run 48246068128
-- [ ] Giết app giữa "Replace" → lần mở sau tự phục hồi (`restore-old/`, `restore-staging/`) — 2C làm, 3B gọi `runStartupRecovery()` trong `app/_layout.tsx`
+- [ ] Giết app giữa "Replace" → lần mở sau tự phục hồi · ✅ phần xong: 2C acc4efc (nhật ký + token trong transaction, jest giết ở từng bước) + 3B c47e4f9 gọi `runStartupRecovery()` trong `app/_layout.tsx` (gộp dev) · còn: thử thật trên máy ảo (giết app lúc Replace rồi mở lại)
 - [x] F-20 S-15 How to trace, S-16 Safety, S-17 Credits, S-18 Privacy & about — 3B (S-15/S-16) + 3D (S-17/S-18, bỏ Contact), gộp dev; máy ảo ✅ cả 4 màn + Replay onboarding; iOS ✅ S-16 (iOS run 48226533592), S-17/S-18 (run 48229703866) · còn: iOS S-15 chạy lại (flow Maestro chạm trước khi hộp "Open" hiện)
 - [x] F-21 S-19 Delete all data — 3D 6d38196, 51186a4 (gộp dev ac12628); máy ảo ✅ gõ DELETE → xoá file + DB → Onboarding, bàn phím không che; iOS ⏳
 - [x] Lỗi: ghi/chuyển file không await (expo-file-system 58 async) → 2C await mọi write/move + test move chậm 30 ms + lint no-floating-promises; 2D sửa phần lõi; máy ảo khôi phục đủ 1.000 file
