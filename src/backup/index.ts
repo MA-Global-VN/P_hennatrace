@@ -11,8 +11,8 @@ import { expoFileStore } from '@/services/native/expoFiles';
 
 import { HennatraceCrypto } from '../../modules/hennatrace-crypto';
 import { makeBackupActions } from './actions';
-import { installCodec, makeCodec } from './codec';
-import { installPbkdf2, makePbkdf2 } from './kdf';
+import { codecStatus, installCodec, makeCodec, type EngineStatus } from './codec';
+import { installPbkdf2, kdfStatus, makePbkdf2 } from './kdf';
 import { lastBackupDay } from './lastBackup';
 import { cacheOutput, expoBackupFiles, nativeRng, openInput, pickBackupFile, pickBackupFolder, shareBackupFile } from './native';
 import { estimateBackup } from './service';
@@ -20,6 +20,20 @@ import { estimateBackup } from './service';
 // PBKDF2, DEFLATE, AES-GCM, SHA-256 in native code when the module is in this build and passes its self-check, else JS.
 installPbkdf2(makePbkdf2(HennatraceCrypto));
 installCodec(makeCodec(HennatraceCrypto));
+
+const said = (s: EngineStatus) => (s.engine === 'native' ? 'native' : `JS (${s.why})`);
+
+/** Which path the backup's byte work takes on this phone: logged once (logcat ReactNativeJS), warned when it's JS. */
+export async function backupEngineStatus(): Promise<{ codec: EngineStatus; pbkdf2: EngineStatus }> {
+  const [codec, pbkdf2] = await Promise.all([codecStatus(), kdfStatus()]);
+  return { codec, pbkdf2 };
+}
+
+void backupEngineStatus().then(({ codec, pbkdf2 }) => {
+  const line = `[backup] codec ${said(codec)} · pbkdf2 ${said(pbkdf2)}`;
+  if (codec.engine === 'native' && pbkdf2.engine === 'native') console.info(line);
+  else console.warn(`${line} — backups will be slow`);
+});
 
 export const backupActions = makeBackupActions({
   db,
@@ -33,6 +47,7 @@ export const backupActions = makeBackupActions({
   share: (uri) => shareBackupFile(uri, t('settings:s14.backUpNow')),
   tablesChanged: markTablesChanged,
   suspendLive: suspendLiveUpdates,
+  log: (line) => console.info(`[backup] ${line}`),
 });
 
 export { BackupError, type BackupErrorCode } from './format';

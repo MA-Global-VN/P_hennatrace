@@ -64,6 +64,30 @@ export interface Manifest {
 
 export type OnProgress = (done: number, total: number) => void;
 
+/**
+ * Lets the screen draw between frames. A native codec call already gives the JS thread back while it runs, but the JS
+ * fallback (and SQLite / small awaits) resolve as microtasks only, so without this a long run would never repaint
+ * the progress bar. One macrotask break at most every `everyMs`.
+ */
+export function uiBreather(everyMs = 50): () => Promise<void> {
+  let last = Date.now();
+  return async () => {
+    if (Date.now() - last < everyMs) return;
+    await new Promise<void>((r) => setTimeout(r, 0));
+    last = Date.now();
+  };
+}
+
+/**
+ * Exact size of the file `writeBackupStream` writes: header, then every frame = 5-byte head + payload + 16-byte tag
+ * (integrity check or GCM tag); data and each file in ceil(size / CHUNK) frames; END carries 4 bytes. Lets the backup
+ * progress run on real bytes and end at exactly 100 %.
+ */
+export function backupStreamSize(manifestBytes: number, dataBytes: number, fileSizes: readonly number[]): number {
+  const framed = (n: number) => Math.ceil(n / CHUNK) * (FRAME_HEAD + FRAME_TAG) + n;
+  return HEADER_LENGTH + (FRAME_HEAD + manifestBytes + FRAME_TAG) + framed(dataBytes) + fileSizes.reduce((sum, n) => sum + framed(n), 0) + (FRAME_HEAD + 4 + FRAME_TAG);
+}
+
 // ---------------------------------------------------------------- write
 
 export interface WriteInput {
@@ -79,13 +103,16 @@ export interface WriteInput {
   as?: { app?: string; schema?: number };
 }
 
-/** Writes the whole file to `sink`, one frame at a time. Returns the number of bytes written. */
+/**
+ * Writes the whole file to `sink`, one frame at a time. Returns the number of bytes written (= `backupStreamSize`).
+ * Progress = bytes written of that exact size, after every frame; the last call is (size, size).
+ */
 export async function writeBackupStream(input: WriteInput): Promise<number> {
   const crypto = frameCrypto(input.header, input.key);
+  const breathe = uiBreather();
   let index = 0;
   let written = 0;
-  const total = HEADER_LENGTH + input.data.length + input.manifest.files.reduce((n, f) => n + f.size, 0);
-  let done = 0;
+  let total = 0;
   const out = async (b: Uint8Array) => {
     await input.sink.write(b);
     written += b.length;
@@ -98,9 +125,10 @@ export async function writeBackupStream(input: WriteInput): Promise<number> {
     await out(head);
     await out(body);
     index++;
+    input.onProgress?.(written, Math.max(total, written));
+    await breathe();
   };
 
-  await out(input.header);
   const manifest: Manifest = {
     ...input.manifest,
     app: (input.as?.app ?? APP_ID) as typeof APP_ID,
@@ -111,22 +139,26 @@ export async function writeBackupStream(input: WriteInput): Promise<number> {
   for (const f of manifest.files) assertAppPath(f.path);
   const mbytes = utf8ToBytes(JSON.stringify(manifest));
   if (mbytes.length > CHUNK) throw new Error('backup manifest too large');
+  total = backupStreamSize(mbytes.length, input.data.length, manifest.files.map((f) => f.size));
+  await out(input.header);
+  input.onProgress?.(written, total);
   await frame(F_MANIFEST, mbytes);
   for (let at = 0; at < input.data.length; at += CHUNK) await frame(F_DATA, input.data.subarray(at, at + CHUNK));
-  done += input.data.length;
-  input.onProgress?.(done, total);
 
   for (const f of manifest.files) {
     const src = input.openFile(f.path);
     try {
-      let left = f.size;
-      while (left > 0) {
-        const piece = await src.read(Math.min(CHUNK, left));
-        if (piece.length === 0) throw new Error(`file changed while backing up: ${f.path}`);
-        await frame(F_FILE, piece.length > left ? piece.subarray(0, left) : piece);
-        left -= Math.min(piece.length, left);
-        done += Math.min(piece.length, CHUNK);
-        input.onProgress?.(done, total);
+      for (let left = f.size; left > 0; ) {
+        // Always full CHUNK pieces (a short read is topped up) so the frame count — and the size — are exact.
+        const want = Math.min(CHUNK, left);
+        let piece = await src.read(want);
+        while (piece.length < want) {
+          const more = await src.read(want - piece.length);
+          if (more.length === 0) throw new Error(`file changed while backing up: ${f.path}`);
+          piece = concatBytes(piece, more);
+        }
+        await frame(F_FILE, piece.length > want ? piece.subarray(0, want) : piece);
+        left -= want;
       }
     } finally {
       src.close();
@@ -135,6 +167,8 @@ export async function writeBackupStream(input: WriteInput): Promise<number> {
   const end = new Uint8Array(4);
   new DataView(end.buffer).setUint32(0, index, false);
   await frame(F_END, end);
+  // Equal unless this function and backupStreamSize disagree (a test checks they don't); 100 % either way.
+  input.onProgress?.(written, written);
   return written;
 }
 
@@ -206,6 +240,7 @@ export async function readBackupStream(src: ByteSource, password: string | null,
     key = await keyForHeader(header, password);
   }
   const crypto: FrameCrypto = frameCrypto(header.bytes, key);
+  const breathe = uiBreather();
   let index = 0;
   let done = HEADER_LENGTH;
 
@@ -220,6 +255,7 @@ export async function readBackupStream(src: ByteSource, password: string | null,
     index++;
     done += FRAME_HEAD + len;
     hooks.onProgress?.(done, src.size);
+    await breathe();
     return payload;
   };
 

@@ -44,6 +44,8 @@ export interface BackupEnv extends BackupDeps {
   output: (fileName: string) => BackupOutput;
   /** Share sheet; false when the phone has none. */
   share: (uri: string) => Promise<boolean>;
+  /** One line per backup / restore read (size, time, MB/s) — the phone logs it so a slow path shows in logcat. */
+  log?: (line: string) => void;
 }
 
 /**
@@ -52,16 +54,48 @@ export interface BackupEnv extends BackupDeps {
  */
 export type BackUpResult = { where: 'folder' | 'shared'; made: MadeBackup } | { where: 'cancelled' | 'not_shared' };
 
-export function makeBackupActions(env: BackupEnv) {
+/** `src`, reporting the bytes read so far after every read. */
+function countedSource(src: ByteSource, onRead: (bytes: number) => void): ByteSource {
+  let got = 0;
   return {
-    /** "Back up now" → "Save to a folder". The folder is picked first, then the file is made (progress) and copied in. */
+    size: src.size,
+    async read(max) {
+      const b = await src.read(max);
+      got += b.length;
+      onRead(got);
+      return b;
+    },
+    close: () => src.close(),
+  };
+}
+
+export function makeBackupActions(env: BackupEnv) {
+  const timed = async <T>(what: string, bytes: (r: T) => number, run: () => Promise<T>): Promise<T> => {
+    const t0 = Date.now();
+    const r = await run();
+    if (env.log) {
+      const s = Math.max(1, Date.now() - t0) / 1000;
+      const mb = bytes(r) / 1048576;
+      env.log(`${what}: ${mb.toFixed(1)} MB in ${s.toFixed(1)} s (${(mb / s).toFixed(1)} MB/s)`);
+    }
+    return r;
+  };
+  const build = (opts: BackupOptions, onStep?: OnStep, onProgress?: OnProgress) =>
+    timed(`backup made${opts.password ? ' (password)' : ''}`, (m: MadeBackup) => m.size, () => buildBackup(env, env.output, opts, onStep, onProgress));
+  return {
+    /**
+     * "Back up now" → "Save to a folder". The folder is picked first, then the file is made and copied in: one
+     * progress over both (making = first half, copying = second half, ends at exactly 100 %).
+     */
     async backUpToFolder(opts: BackupOptions, onStep?: OnStep, onProgress?: OnProgress): Promise<BackUpResult> {
       updateSettings(env.db, { backupIncludeVideos: opts.includeVideos });
       const folder = await env.pickFolder();
       if (!folder) return { where: 'cancelled' };
-      const made = await buildBackup(env, env.output, opts, onStep, onProgress);
+      const made = await build(opts, onStep, onProgress && ((done, total) => onProgress(done, 2 * total)));
       try {
-        await folder.write(made.fileName, env.openInput(made.uri));
+        const copy = env.openInput(made.uri);
+        await folder.write(made.fileName, onProgress ? countedSource(copy, (n) => onProgress(made.size + n, 2 * made.size)) : copy);
+        onProgress?.(2 * made.size, 2 * made.size);
       } finally {
         made.discard();
       }
@@ -73,7 +107,7 @@ export function makeBackupActions(env: BackupEnv) {
     /** "Back up now" → "Share…" (Drive, Files, email). The cache file stays for the receiving app; the next backup clears it. */
     async backUpAndShare(opts: BackupOptions, onStep?: OnStep, onProgress?: OnProgress): Promise<BackUpResult> {
       updateSettings(env.db, { backupIncludeVideos: opts.includeVideos });
-      const made = await buildBackup(env, env.output, opts, onStep, onProgress);
+      const made = await build(opts, onStep, onProgress);
       if (!(await env.share(made.uri))) {
         made.discard();
         return { where: 'not_shared' };
@@ -99,7 +133,7 @@ export function makeBackupActions(env: BackupEnv) {
 
     /** Step 2 (password when needed): read + fully checked, files staged; the phone's data not touched yet. */
     open: (file: PickedFile, password: string | null, onStep?: OnStep, onProgress?: OnProgress): Promise<OpenedBackup> =>
-      openBackup(env, env.openInput(file.uri), password, onStep, onProgress),
+      timed(`backup read${password ? ' (password)' : ''}`, (o: OpenedBackup) => o.bytes, () => openBackup(env, env.openInput(file.uri), password, onStep, onProgress)),
 
     /** "Replace everything on this phone?" → No. */
     cancelRestore: () => discardOpened(env),
