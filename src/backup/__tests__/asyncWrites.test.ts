@@ -1,6 +1,6 @@
 /** @jest-environment node */
 /**
- * Regression (2026-12-09, found by lane 2D): expo-file-system 58's File.write / move / copy and Directory.move are
+ * Regression (2026-12-09, found by lanes 2D and 3D): expo-file-system 58's File.write / move / copy and Directory.move are
  * Promises. Called without await they return before the bytes are on disk (2D: 7 of 3,600 frames "do not exist").
  * The fakes here complete writes / moves only after a real timer, and can reject at any call (the app killed
  * half-way): every service must resolve only once its files are in place, and a failure must leave the old data.
@@ -16,8 +16,8 @@ import { loadTestSample } from '@/sample/testing';
 import { SAMPLE_NOW } from '@/sample/sampleData';
 
 import { makeBackupActions, type PickedFolder } from '../actions';
-import { buildBackup, openBackup, restoreBackup, type OpenedBackup } from '../service';
-import { backupFilesOf, testRng } from '../testing/fakes';
+import { buildBackup, openBackup, restoreBackup } from '../service';
+import { backupFilesOf, memOutputs, memSource, testRng } from '../testing/fakes';
 
 const draft = { person: '', occasion: null, drawnOn: null, date: '2026-12-08', note: '' } as const;
 
@@ -76,57 +76,77 @@ async function phone(): Promise<TestDeps> {
   return deps;
 }
 
+const backupDeps = (deps: TestDeps, files = backupFilesOf(deps.files)) => ({ db: deps.db, files, rng: testRng, now: () => deps.clock.now(), kdfIterations: 1000 });
+
+async function made(deps: TestDeps) {
+  const out = memOutputs();
+  const m = await buildBackup(backupDeps(deps), out.output, { password: null, includeVideos: true });
+  return out.store.get(m.uri)!;
+}
+
 describe('backup: the file is written before it counts', () => {
-  it('to a folder: "Last backup" only after the slow write finished; a failed write records nothing', async () => {
+  it('to a folder: "Last backup" only after the slow copy finished; a failed copy records nothing', async () => {
     const deps = await phone();
     const written: string[] = [];
     const slowFolder: PickedFolder = {
-      async write(name) {
-        await sleep(30);
+      async write(name, from) {
+        while ((await from.read(1 << 20)).length) await sleep(10);
+        from.close();
         written.push(name);
       },
     };
-    const env = { db: deps.db, files: backupFilesOf(deps.files), rng: testRng, now: () => deps.clock.now(), kdfIterations: 1000 };
-    const actions = makeBackupActions({ ...env, pickFolder: async () => slowFolder, pickFile: async () => null, writeCache: async () => '', share: async () => true });
-    const r = await actions.backUpToFolder({ password: null, includeVideos: true });
+    const out = memOutputs();
+    const env = { ...backupDeps(deps), openInput: out.openInput, output: out.output, pickFile: async () => null, share: async () => true };
+    const r = await makeBackupActions({ ...env, pickFolder: async () => slowFolder }).backUpToFolder({ password: null, includeVideos: true });
     expect(written).toEqual(['HennaTrace-2026-12-08.hennabackup']);
-    expect(r.where === 'folder' && getSettings(deps.db).lastBackupAt).toBe(r.where === 'folder' ? r.made.createdAt : '');
+    if (r.where !== 'folder') throw new Error(r.where);
+    expect(getSettings(deps.db).lastBackupAt).toBe(r.made.createdAt);
 
     updateSettings(deps.db, { lastBackupAt: '2026-12-01T09:00:00.000Z' });
-    const broken = makeBackupActions({
-      ...env,
-      pickFolder: async () => ({ write: async () => (await sleep(5), Promise.reject(new Error('provider gone'))) }),
-      pickFile: async () => null,
-      writeCache: async () => '',
-      share: async () => true,
-    });
+    const broken = makeBackupActions({ ...env, pickFolder: async () => ({ write: async () => (await sleep(5), Promise.reject(new Error('provider gone'))) }) });
     await expect(broken.backUpToFolder({ password: null, includeVideos: true })).rejects.toThrow('provider gone');
     expect(getSettings(deps.db).lastBackupAt).toBe('2026-12-01T09:00:00.000Z');
   });
 
-  it('share: the share sheet opens only after the cache file is fully written', async () => {
+  it('share: the share sheet opens only after the backup file is completely written', async () => {
     const deps = await phone();
-    let cached = false;
-    let sharedWhenCached: boolean | null = null;
+    const out = memOutputs();
+    let sizeWhenShared = -1;
     const actions = makeBackupActions({
-      db: deps.db,
-      files: backupFilesOf(deps.files),
-      rng: testRng,
-      now: () => deps.clock.now(),
+      ...backupDeps(deps),
       pickFolder: async () => null,
       pickFile: async () => null,
-      writeCache: async (name) => (await sleep(30), (cached = true), `file:///cache/${name}`),
-      share: async () => ((sharedWhenCached = cached), true),
+      openInput: out.openInput,
+      output: out.output,
+      share: async (uri) => ((sizeWhenShared = out.store.get(uri)!.length), true),
     });
-    expect((await actions.backUpAndShare({ password: null, includeVideos: true })).where).toBe('shared');
-    expect(sharedWhenCached).toBe(true);
+    const r = await actions.backUpAndShare({ password: null, includeVideos: true });
+    if (r.where !== 'shared') throw new Error(r.where);
+    expect(sizeWhenShared).toBe(r.made.size);
+  });
+});
+
+describe('3D (emulator 2026-12-09): a folder move not awaited, then restore-staging deleted → files lost', () => {
+  it('restore never deletes a folder while a move is still running; every file is in place when it resolves', async () => {
+    const file = await made(await phone());
+    const t = makeTestDeps({ now: '2026-12-09T10:00:00' });
+    t.files.delayMs = 30; // moves land 30 ms after being started
+    const io = backupFilesOf(t.files);
+    const opened = await openBackup({ db: t.db, files: io }, memSource(file), null);
+    await restoreBackup(backupDeps(t, io), opened);
+    expect(io.deletesDuringMove).toEqual([]);
+    expect(listResults(t.db)).toHaveLength(6);
+    for (const r of listResults(t.db)) {
+      expect(t.files.exists(r.filePath)).toBe(true);
+      expect(t.files.exists(r.thumbPath!)).toBe(true);
+    }
+    expect([...t.files.files.keys()].some((k) => k.startsWith('restore-'))).toBe(false);
   });
 });
 
 describe('restore killed at ANY write or move → the phone keeps its rows and files', () => {
-  it('every call number in turn', async () => {
-    const src = await phone();
-    const made = await buildBackup({ db: src.db, files: backupFilesOf(src.files), rng: testRng, now: () => src.clock.now() }, { password: null, includeVideos: true });
+  it('every call number in turn (staging writes while opening, folder moves while replacing)', async () => {
+    const file = await made(await phone());
 
     // A phone with different data of its own.
     const mkTarget = async () => {
@@ -137,13 +157,12 @@ describe('restore killed at ANY write or move → the phone keeps its rows and f
       return deps;
     };
 
-    // How many writes / moves a full restore makes.
+    // How many writes / moves a full open + restore makes.
     const probe = await mkTarget();
     const probeFiles = backupFilesOf(probe.files);
-    const opened: OpenedBackup = await openBackup(probe.db, made.bytes, null);
-    await restoreBackup({ db: probe.db, files: probeFiles, rng: testRng }, opened);
+    await restoreBackup(backupDeps(probe, probeFiles), await openBackup({ db: probe.db, files: probeFiles }, memSource(file), null));
     const total = probeFiles.calls;
-    expect(total).toBeGreaterThan(made.counts.files); // every staged file + the folder moves
+    expect(total).toBeGreaterThan(13); // every staged piece + the folder moves
     expect(listResults(probe.db)).toHaveLength(6);
 
     for (let n = 1; n <= total; n++) {
@@ -152,7 +171,12 @@ describe('restore killed at ANY write or move → the phone keeps its rows and f
       const files = new Map(t.files.files);
       const io = backupFilesOf(t.files);
       io.failAtCall = n;
-      await expect(restoreBackup({ db: t.db, files: io, rng: testRng }, await openBackup(t.db, made.bytes, null))).rejects.toThrow('killed');
+      await expect(
+        (async () => {
+          const opened = await openBackup({ db: t.db, files: io }, memSource(file), null);
+          await restoreBackup(backupDeps(t, io), opened);
+        })(),
+      ).rejects.toThrow('killed');
       expect(dumpAll(t.db)).toEqual(rows);
       expect(t.files.files).toEqual(files);
     }

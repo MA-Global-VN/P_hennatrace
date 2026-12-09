@@ -1,14 +1,55 @@
 import { randomBytes } from 'crypto';
 
+import { concatBytes } from '@noble/hashes/utils.js';
+
 import { sleep, type FakeFiles } from '@/services/testing/fakes';
 
 import type { PickedFolder } from '../actions';
 import type { Rng } from '../format';
-import type { BackupFiles } from '../service';
+import type { BackupFiles, BackupOutput } from '../service';
+import type { ByteSink, ByteSource } from '../stream';
 
 export const testRng: Rng = (n) => new Uint8Array(randomBytes(n));
 
 export const bytes = (s: string) => new TextEncoder().encode(s);
+
+/** Largest single read asked of any source made here (streaming = never a whole big file). */
+export const readStats = { maxRead: 0, reset() { this.maxRead = 0; } };
+
+/** Reads `data` piece by piece (no copies: subarrays), after `delayMs` like a real file handle. */
+export function memSource(data: Uint8Array, delayMs = 0): ByteSource & { closed: boolean } {
+  let at = 0;
+  const s = {
+    size: data.length,
+    closed: false,
+    async read(max: number) {
+      if (s.closed) throw new Error('read after close');
+      readStats.maxRead = Math.max(readStats.maxRead, max);
+      if (delayMs) await sleep(delayMs);
+      const out = data.subarray(at, at + max);
+      at += out.length;
+      return out;
+    },
+    close() {
+      s.closed = true;
+    },
+  };
+  return s;
+}
+
+/** Collects written pieces; `onWrite` sees the bytes so far after each piece lands. */
+function memSink(onBytes: (all: Uint8Array) => void, step: () => Promise<void>): ByteSink {
+  const parts: Uint8Array[] = [];
+  onBytes(new Uint8Array(0));
+  return {
+    async write(b) {
+      await step();
+      parts.push(b.slice());
+      onBytes(concatBytes(...parts));
+    },
+    close() {},
+  };
+}
 
 export interface FakeBackupFiles extends BackupFiles {
   /** Every write rejects. */
@@ -16,6 +57,10 @@ export interface FakeBackupFiles extends BackupFiles {
   /** The write / move with this 1-based number rejects (the app killed half-way); counted from creation. */
   failAtCall?: number;
   calls: number;
+  /** Moves still running (a deleteDir meanwhile = the 3D data-loss bug). */
+  movesInFlight: number;
+  /** deleteDir calls made while a move was still running. */
+  deletesDuringMove: string[];
 }
 
 /**
@@ -26,30 +71,38 @@ export function backupFilesOf(fake: FakeFiles): FakeBackupFiles {
   const under = (dir: string) => [...fake.files.keys()].filter((p) => p.startsWith(`${dir}/`));
   const step = async () => {
     io.calls++;
+    const n = io.calls;
     await sleep(fake.delayMs);
-    if (io.failAtCall === io.calls) throw new Error('killed');
+    if (io.failAtCall === n) throw new Error('killed');
+    if (io.failWrites) throw new Error('disk');
   };
   const io: FakeBackupFiles = {
     calls: 0,
+    movesInFlight: 0,
+    deletesDuringMove: [],
     list: (root) => fake.list(root),
     size: (p) => fake.size(p),
-    async readBytes(p) {
+    openRead(p) {
       const b = fake.files.get(p);
-      if (!b) throw new Error('missing');
-      return b;
+      if (!b) throw new Error(`missing ${p}`);
+      return memSource(b);
     },
-    async writeBytes(p, b) {
-      await step();
-      if (io.failWrites) throw new Error('disk');
-      fake.files.set(p, b);
+    openWrite: (p) => memSink((all) => fake.files.set(p, all), step),
+    deleteDir(d) {
+      if (io.movesInFlight) io.deletesDuringMove.push(d);
+      fake.deleteDir(d);
     },
-    deleteDir: (d) => fake.deleteDir(d),
     async moveDir(from, to) {
-      await step();
-      for (const p of under(to)) fake.files.delete(p);
-      for (const p of under(from)) {
-        fake.files.set(`${to}${p.slice(from.length)}`, fake.files.get(p)!);
-        fake.files.delete(p);
+      io.movesInFlight++;
+      try {
+        await step();
+        for (const p of under(to)) fake.files.delete(p);
+        for (const p of under(from)) {
+          fake.files.set(`${to}${p.slice(from.length)}`, fake.files.get(p)!);
+          fake.files.delete(p);
+        }
+      } finally {
+        io.movesInFlight--;
       }
     },
     freeBytes: () => fake.free,
@@ -57,13 +110,39 @@ export function backupFilesOf(fake: FakeFiles): FakeBackupFiles {
   return io;
 }
 
+/** The made backups (uri → bytes) and the output / input functions over them. */
+export function memOutputs() {
+  const store = new Map<string, Uint8Array>();
+  let n = 0;
+  const output = (fileName: string): BackupOutput => {
+    const uri = `file:///cache/backup/${++n}/${fileName}`;
+    return {
+      uri,
+      sink: memSink((all) => store.set(uri, all), () => sleep(1)),
+      discard: () => void store.delete(uri),
+    };
+  };
+  const openInput = (uri: string) => {
+    const b = store.get(uri);
+    if (!b) throw new Error(`missing ${uri}`);
+    return memSource(b, 1);
+  };
+  return { store, output, openInput };
+}
+
 export function makeFakeFolder(): PickedFolder & { files: Map<string, Uint8Array> } {
   const files = new Map<string, Uint8Array>();
   return {
     files,
-    async write(name, b) {
-      await sleep(2);
-      files.set(name, b);
+    async write(name, from) {
+      const parts: Uint8Array[] = [];
+      for (;;) {
+        const p = await from.read(1024 * 1024);
+        if (!p.length) break;
+        parts.push(p.slice());
+      }
+      from.close();
+      files.set(name, concatBytes(...parts));
     },
   };
 }
