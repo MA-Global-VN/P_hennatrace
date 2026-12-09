@@ -13,9 +13,16 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ensureMigrated } from '@/db';
+import { useOnboarded } from '@/features/browse/useOnboarded';
 import { perfMark } from '@/perf/marks';
-import { FALLBACK_MS, firstScreenSettled } from '@/services/startupGate';
+import { runStartupHousekeeping } from '@/services/app';
+import { afterFirstScreen, FALLBACK_MS, firstScreenSettled } from '@/services/startupGate';
+import { keepSplash, useTheme } from '@/theme';
+import { AppRoot } from '@/ui';
 import { clearCrash, CrashScreen, installCrashHandler, useCrashed } from '@/ui/Crash';
+
+// The native splash stays until fonts + database are ready (AppRoot hides it).
+keepSplash();
 
 perfMark('layoutModule');
 
@@ -27,10 +34,8 @@ export const unstable_settings = { anchor: '(tabs)' };
 
 /**
  * Root: database migrations before the first screen (failure → the database error screen), crash screen, gesture +
- * safe-area roots, the stack. Plug-in points, merged by the coordinator (keep this file small):
- * - 2C: schema + migrations (ensureMigrated is already awaited here); onboarding gate (first open → S-01) once
- *   `settings` exists.
- * - 3A: theme provider, navigator colours, system bars, splash, fonts, toast host; screen presentation from the mockup.
+ * safe-area roots, theme root (AppRoot: theme, system bars, fonts, splash, toast host — 3A kit), the stack with the
+ * first-open gate (S-01), startup housekeeping after the first screen (2C).
  */
 export default function RootLayout() {
   const [dbState, setDbState] = useState<'opening' | 'ready' | 'failed'>('opening');
@@ -52,15 +57,19 @@ export default function RootLayout() {
   useEffect(() => {
     if (!ready) return;
     const id = setTimeout(firstScreenSettled, FALLBACK_MS);
-    return () => clearTimeout(id);
+    const cancel = afterFirstScreen(runStartupHousekeeping);
+    return () => {
+      clearTimeout(id);
+      cancel();
+    };
   }, [ready]);
 
-  if (dbState === 'opening') return null;
   perfMark('rootRender');
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
+        <AppRoot ready={dbState !== 'opening'}>
         {crashed ? (
           <CrashScreen
             onReload={() => {
@@ -78,6 +87,7 @@ export default function RootLayout() {
         ) : (
           <RootStack key={mount} />
         )}
+        </AppRoot>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
@@ -85,27 +95,45 @@ export default function RootLayout() {
 
 function RootStack() {
   perfMark('rootStack');
+  const { colors, type } = useTheme();
+  // First open (and after Delete all data): only S-01 is reachable until it is done (product.md §4). Live setting,
+  // so completing it opens the tabs; S-15 "Replay onboarding" pushes the same route once onboarded.
+  const onboarded = useOnboarded();
   return (
-    // Pushed screens are cards; S-03 / S-08 sheets are modals until 3A brings the mockup's sheet presentation.
-    <Stack screenOptions={{ presentation: 'card' }}>
-      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-      <Stack.Screen name="onboarding" options={{ headerShown: false }} />
-      <Stack.Screen name="collection/[occasion]" options={{ title: t('library:s02a.title') }} />
-      <Stack.Screen name="filters" options={{ title: t('library:s03.title'), presentation: 'modal' }} />
-      <Stack.Screen name="pattern/[id]" options={{ title: t('library:s04.title') }} />
-      <Stack.Screen name="trace" options={{ headerShown: false, animation: 'fade' }} />
-      <Stack.Screen name="lightbox" options={{ headerShown: false, animation: 'fade' }} />
-      <Stack.Screen name="import" options={{ title: t('results:s07.title') }} />
-      <Stack.Screen name="save-result" options={{ title: t('trace:s08.title'), presentation: 'modal' }} />
-      <Stack.Screen name="timelapse" options={{ title: t('trace:s09.title') }} />
-      <Stack.Screen name="result/[id]" options={{ title: t('results:s12.title') }} />
-      <Stack.Screen name="settings/backup" options={{ title: t('settings:s14.title') }} />
-      <Stack.Screen name="settings/how-to-trace" options={{ title: t('library:s15.title') }} />
-      <Stack.Screen name="settings/safety" options={{ title: t('library:s16.title') }} />
-      <Stack.Screen name="settings/credits" options={{ title: t('settings:s17.title') }} />
-      <Stack.Screen name="settings/about" options={{ title: t('settings:s18.title') }} />
-      <Stack.Screen name="settings/delete-all" options={{ title: t('settings:s19.title') }} />
-      <Stack.Screen name="dev/index" options={{ title: 'Routes (dev)' }} />
+    <Stack
+      screenOptions={{
+        presentation: 'card',
+        contentStyle: { backgroundColor: colors.paper },
+        headerStyle: { backgroundColor: colors.paper },
+        headerTintColor: colors.ink,
+        headerTitleStyle: { fontFamily: type.heading.fontFamily, fontSize: type.heading.fontSize },
+        headerShadowVisible: false,
+      }}
+    >
+      <Stack.Protected guard={onboarded}>
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="collection/[occasion]" options={{ headerShown: false }} />
+        <Stack.Screen
+          name="filters"
+          options={{ headerShown: false, presentation: 'formSheet', sheetAllowedDetents: 'fitToContents', sheetGrabberVisible: false, contentStyle: { backgroundColor: colors.paperRaised } }}
+        />
+        <Stack.Screen name="pattern/[id]" options={{ headerShown: false }} />
+        <Stack.Screen name="trace" options={{ headerShown: false, animation: 'fade' }} />
+        <Stack.Screen name="lightbox" options={{ headerShown: false, animation: 'fade' }} />
+        <Stack.Screen name="import" options={{ title: t('results:s07.title') }} />
+        <Stack.Screen name="save-result" options={{ title: t('trace:s08.title'), presentation: 'modal' }} />
+        <Stack.Screen name="timelapse" options={{ title: t('trace:s09.title') }} />
+        <Stack.Screen name="result/[id]" options={{ title: t('results:s12.title') }} />
+        <Stack.Screen name="settings/backup" options={{ title: t('settings:s14.title') }} />
+        <Stack.Screen name="settings/how-to-trace" options={{ headerShown: false }} />
+        <Stack.Screen name="settings/credits" options={{ title: t('settings:s17.title') }} />
+        <Stack.Screen name="settings/about" options={{ title: t('settings:s18.title') }} />
+        <Stack.Screen name="settings/delete-all" options={{ title: t('settings:s19.title') }} />
+        <Stack.Screen name="dev/index" options={{ title: 'Routes (dev)' }} />
+      </Stack.Protected>
+      {/* Reachable from S-01 page 3 ("More safety tips") before onboarding is done. */}
+      <Stack.Screen name="settings/safety" options={{ headerShown: false }} />
+      <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: onboarded, animation: onboarded ? 'default' : 'none' }} />
     </Stack>
   );
 }
