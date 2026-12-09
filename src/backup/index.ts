@@ -14,7 +14,7 @@ import { makeBackupActions } from './actions';
 import { installCodec, makeCodec } from './codec';
 import { installPbkdf2, makePbkdf2 } from './kdf';
 import { lastBackupDay } from './lastBackup';
-import { expoBackupFiles, nativeRng, pickBackupFile, pickBackupFolder, shareBackupFile, writeCacheFile } from './native';
+import { cacheOutput, expoBackupFiles, nativeRng, openInput, pickBackupFile, pickBackupFolder, shareBackupFile } from './native';
 import { estimateBackup } from './service';
 
 // PBKDF2, DEFLATE, AES-GCM, SHA-256 in native code when the module is in this build and passes its self-check, else JS.
@@ -28,7 +28,8 @@ export const backupActions = makeBackupActions({
   appVersion: Constants.expoConfig?.version ?? null,
   pickFolder: pickBackupFolder,
   pickFile: pickBackupFile,
-  writeCache: writeCacheFile,
+  openInput,
+  output: cacheOutput,
   share: (uri) => shareBackupFile(uri, t('settings:s14.backUpNow')),
   tablesChanged: markTablesChanged,
   suspendLive: suspendLiveUpdates,
@@ -36,7 +37,7 @@ export const backupActions = makeBackupActions({
 
 export { BackupError, type BackupErrorCode } from './format';
 export { lastBackupDay } from './lastBackup';
-export { type BackUpResult } from './actions';
+export { type BackUpResult, type PickedFile } from './actions';
 export { type BackupEstimate, type BackupOptions, type BackupStep, type MadeBackup, type OpenedBackup } from './service';
 
 export interface BackupStatus {
