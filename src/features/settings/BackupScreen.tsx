@@ -120,6 +120,9 @@ export function BackupScreen() {
 
   const openFile = async (file: PickedFile, pw: string | null) => {
     if (!begin('restore')) return;
+    // The password dialog closes while the file is read and checked (tens of seconds for a big backup): the progress
+    // bar under it stays visible; a wrong password opens it again with the error.
+    setAsk(null);
     try {
       const opened = await backupActions.open(file, pw, setStep, onProgress);
       end();
@@ -145,6 +148,7 @@ export function BackupScreen() {
       return fail(e, 'restore');
     }
     end();
+    measure(includeVideos); // "About … MB" is now the restored data's size
     showToast({ message: t('settings:s14.restored'), icon: 'check' });
   };
 
