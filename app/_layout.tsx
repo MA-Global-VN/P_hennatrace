@@ -14,6 +14,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ensureMigrated } from '@/db';
 import { useOnboarded } from '@/features/browse/useOnboarded';
+import { usePendingImport } from '@/features/import/usePendingImport';
 import { perfMark } from '@/perf/marks';
 import { runStartupHousekeeping, runStartupRecovery } from '@/services/app';
 import { afterFirstScreen, FALLBACK_MS, firstScreenSettled } from '@/services/startupGate';
@@ -106,6 +107,8 @@ function RootStack() {
   // First open (and after Delete all data): only S-01 is reachable until it is done (product.md §4). Live setting,
   // so completing it opens the tabs; S-15 "Replay onboarding" pushes the same route once onboarded.
   const onboarded = useOnboarded();
+  // Android stopped the app while the photo picker / camera of S-07 was open: reopen S-07 with that image (3D).
+  usePendingImport(onboarded);
   return (
     <Stack
       screenOptions={{
