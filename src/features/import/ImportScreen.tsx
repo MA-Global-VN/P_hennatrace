@@ -166,7 +166,7 @@ export function ImportScreen() {
     setWorking(true);
     try {
       const art = await toLineArt(cropped.uri, cropped, { detail, invert, keepPhoto });
-      const out = saveImportedDesign(appDeps, { imageUri: art.uri, width: art.width, height: art.height, mode: art.mode, detail, inverted: invert, name });
+      const out = await saveImportedDesign(appDeps, { imageUri: art.uri, width: art.width, height: art.height, mode: art.mode, detail, inverted: invert, name });
       if (!out.ok) {
         saving.current = false;
         setWorking(false);
