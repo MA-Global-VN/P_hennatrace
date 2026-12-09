@@ -16,12 +16,12 @@ import { localDate } from '@/domain/dates';
 import { formatDuration, newDraft, type ResultDraft } from '@/domain/results';
 import { t } from '@/i18n';
 import { parseDesignRef } from '@/routes';
+import { ResultForm } from '@/features/results/ResultForm';
 import { useForSuggestions, useSettings } from '@/services/app';
 import { shareFile } from '@/share/native';
 import { useTheme } from '@/theme';
 import { Button, ConfirmDialog, EmptyState, haptics, Icon, IconButton, showToast, Txt } from '@/ui';
 
-import { ResultFields } from './ResultFields';
 import { saveCapture } from './saveFlow';
 import { lastTraceMode } from './session';
 
@@ -142,7 +142,7 @@ function Preview({ video, designRef }: { video: string; designRef: ReturnType<ty
       setError(message.text);
       return;
     }
-    haptics.success();
+    void haptics.success();
     showToast({ message: message.text, action: message.action });
     leave();
   };
@@ -217,7 +217,7 @@ function Preview({ video, designRef }: { video: string; designRef: ReturnType<ty
             </Txt>
           </View>
         </Pressable>
-        <ResultFields draft={draft} onChange={setDraft} people={people} today={today} />
+        <ResultForm draft={draft} onChange={setDraft} people={people} today={today} />
         {inlineButtons ? <View style={{ gap: 8, paddingBottom: insets.bottom }}>{buttons}</View> : null}
       </ScrollView>
       {inlineButtons ? null : <View style={[styles.footer, { borderTopColor: colors.line, paddingBottom: insets.bottom + 8 }]}>{buttons}</View>}

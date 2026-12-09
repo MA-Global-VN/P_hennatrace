@@ -126,7 +126,7 @@ export function LightboxScreen() {
     onTap: () => {
       if (screenLocked) showHint(t('trace:s05.unlockHint'));
     },
-    onSnap: () => haptics.tick(),
+    onSnap: () => void haptics.tick(),
     onChangeEnd: () => overlay.save(),
   });
 

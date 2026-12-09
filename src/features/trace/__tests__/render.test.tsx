@@ -1,15 +1,13 @@
 /**
  * S-05 / S-06 / S-09 pieces render with the mockup's words and react to presses: lock (2 s hold → unlock; a touch
  * elsewhere → hint), step row, palette, greyed controls while recording, every camera-permission state, safety card,
- * coach marks, making the video / its error, the result fields. Light + dark theme, 100 % / 200 % text.
+ * coach marks, making the video / its error (S-08 / S-09 fields = 3D's ResultForm, tested there). Light + dark theme, 100 % / 200 % text.
  */
 import { act, type ReactElement } from 'react';
 import { createRoot, type TestInstance } from 'test-renderer';
 
-import { newDraft, type ResultDraft } from '@/domain/results';
 import { ThemeProvider, type Scheme } from '@/theme';
 
-import { ResultFields } from '../ResultFields';
 import { CameraStatePanel, CoachMarks, MakingFailed, MakingVideo, SafetyCard } from '../TracePanels';
 import { CaptureRow, LockLayer, Palette, RecPill, RightColumn, StepRow, TopBar } from '../TraceControls';
 
@@ -230,28 +228,5 @@ describe('S-05 states', () => {
     expect(s).toContain('Your frames are kept — try again.');
     expect(s).toContain('Try again');
     expect(s).toContain('Discard video');
-  });
-});
-
-describe('S-08 / S-09 fields', () => {
-  it('For chips (Me + used names + Someone else), 6 occasions, Drawn on, date not after today, Note', async () => {
-    let draft: ResultDraft = newDraft('2026-12-08', 'hand');
-    const onChange = jest.fn((d: ResultDraft) => (draft = d));
-    for (const scale of [1, 2]) {
-      mockWin.fontScale = scale;
-      draft = newDraft('2026-12-08', 'hand');
-      const root = await render(<ResultFields draft={draft} onChange={onChange} people={['Me', 'Aisha', 'Priya']} today="2026-12-08" />);
-      const s = all(root);
-      for (const w of ['For', 'Me', 'Aisha', 'Priya', 'Someone else', 'Wedding', 'Eid', 'Diwali', 'Karva Chauth', 'Everyday', 'Other', 'Drawn on', 'Hand', 'Paper', 'Date', '8 Dec 2026', 'Note'])
-        expect(s).toContain(w);
-      expect(byId(root, 'date-next').props.accessibilityState.disabled).toBe(true);
-      await press(root, 'person-Aisha');
-      expect(draft.person).toBe('Aisha');
-      await press(root, 'occasion-diwali');
-      expect(draft.occasion).toBe('diwali');
-      await press(root, 'date-prev');
-      expect(draft.date).toBe('2026-12-07');
-    }
-    mockWin.fontScale = 1;
   });
 });

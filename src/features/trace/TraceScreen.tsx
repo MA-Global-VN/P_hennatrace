@@ -226,11 +226,11 @@ export function TraceScreen() {
       void camera.current?.lockAeAf(x, y).then((ok) => {
         if (!ok) return;
         if (focusTimer.current) clearTimeout(focusTimer.current);
-        haptics.tick();
+        void haptics.tick();
         setFocus({ x, y, locked: true });
       });
     },
-    onSnap: () => haptics.tick(),
+    onSnap: () => void haptics.tick(),
     onChangeEnd: () => overlay.save(),
   });
 
@@ -509,7 +509,7 @@ export function TraceScreen() {
             }}
             onColor={() => setPalette((v) => !v)}
             onPin={() => {
-              haptics.tick();
+              void haptics.tick();
               setPinned((v) => !v);
             }}
             onLock={() => {

@@ -156,31 +156,5 @@
     "missing": "This video is no longer available.",
     "minutes_one": "{{count}} min",
     "minutes_other": "{{count}} min"
-  },
-  "form": {
-    "for": "For",
-    "someoneElse": "Someone else",
-    "personPlaceholder": "Name",
-    "occasion": "Occasion",
-    "drawnOn": "Drawn on",
-    "date": "Date",
-    "prevDay": "Day before",
-    "nextDay": "Day after",
-    "note": "Note",
-    "notePlaceholder": "Mehndi night, cone from the shop…",
-    "tooLong": "Keep it under {{max}} characters",
-    "occasions": {
-      "wedding": "Wedding",
-      "eid": "Eid",
-      "diwali": "Diwali",
-      "karva_chauth": "Karva Chauth",
-      "everyday": "Everyday",
-      "other": "Other"
-    },
-    "drawn": {
-      "hand": "Hand",
-      "paper": "Paper",
-      "other": "Other"
-    }
   }
 }

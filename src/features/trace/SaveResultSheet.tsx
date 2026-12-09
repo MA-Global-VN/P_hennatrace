@@ -13,11 +13,11 @@ import { localDate } from '@/domain/dates';
 import { draftChanged, newDraft, type ResultDraft } from '@/domain/results';
 import { t } from '@/i18n';
 import type { DesignRef } from '@/routes';
+import { ResultForm } from '@/features/results/ResultForm';
 import { useForSuggestions, useSettings } from '@/services/app';
 import { useTheme } from '@/theme';
 import { Button, haptics, Icon, Sheet, Txt } from '@/ui';
 
-import { ResultFields } from './ResultFields';
 import { saveCapture, type SaveMessage } from './saveFlow';
 
 export function dropTempFile(uri: string): void {
@@ -83,7 +83,7 @@ export function SaveResultSheet({
       setError(message.text);
       return;
     }
-    haptics.success();
+    void haptics.success();
     onSaved(message);
   };
 
@@ -142,7 +142,7 @@ export function SaveResultSheet({
             </Txt>
           </View>
         </View>
-        <ResultFields draft={draft} onChange={setDraft} people={people} today={today} />
+        <ResultForm draft={draft} onChange={setDraft} people={people} today={today} />
         {inlineButtons ? buttons : null}
       </Sheet>
       <PhotoZoom uri={photo} visible={zoom} onClose={() => setZoom(false)} />

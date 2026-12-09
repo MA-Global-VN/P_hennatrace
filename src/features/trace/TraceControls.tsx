@@ -537,7 +537,7 @@ export function LockLayer({
   useEffect(() => {
     hold.setOnDone(() => {
       armed.current = true;
-      haptics.tick();
+      void haptics.tick();
     });
   }, [hold]);
   useEffect(() => () => hold.release(), [hold]);

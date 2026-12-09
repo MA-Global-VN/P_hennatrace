@@ -26,7 +26,7 @@ import {
   UNLOCK_HOLD_MS,
   type SaveFlowPorts,
 } from '../model';
-import { saveToPhotosWith } from '../photos';
+import { saveToPhotosWith } from '@/features/results/photos';
 
 describe('hold the lock 2 s to unlock (§3.5)', () => {
   beforeEach(() => jest.useFakeTimers());

@@ -3,6 +3,7 @@
  * the Photos copy (model.saveWithPhotos), and the message to show afterwards.
  */
 import { getResult } from '@/db/repos/results';
+import { openAppSettings, saveToPhotos } from '@/features/results/photosNative';
 import type { ResultDraft } from '@/domain/results';
 import { t } from '@/i18n';
 import type { DesignRef } from '@/routes';
@@ -11,7 +12,6 @@ import { expoFileStore } from '@/services/native/expoFiles';
 import { markSavedToPhotos, saveResult, type SaveResultInput } from '@/services/results';
 
 import { saveWithPhotos, savedToastKey, type SaveFlowOutcome } from './model';
-import { openAppSettings, saveToPhotos } from './photos';
 import { traceLog } from './traceLog';
 
 export interface SaveMessage {
