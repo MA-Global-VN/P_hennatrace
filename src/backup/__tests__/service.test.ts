@@ -240,7 +240,7 @@ describe('S-14 actions', () => {
       ...b,
       pickFolder: async () => folder,
       pickFile: async () => null,
-      writeCache: (name) => `file:///cache/backup/${name}`,
+      writeCache: async (name) => `file:///cache/backup/${name}`,
       share: async (uri) => (shared.push(uri), true),
       ...over,
     });

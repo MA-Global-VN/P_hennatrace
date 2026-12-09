@@ -24,7 +24,10 @@ export interface BackupFiles {
   writeBytes(path: string, bytes: Uint8Array): Promise<void>;
   /** Missing is fine. */
   deleteDir(path: string): void;
-  /** Moves a folder into place (replacing `to`); missing `from` is fine. */
+  /**
+   * Moves a folder to `to` (same last name, e.g. `designs` → `restore-old/designs`; replaces `to`; parent created).
+   * Missing `from` is fine. Resolves only once the move is complete.
+   */
   moveDir(from: string, to: string): Promise<void>;
   freeBytes(): number;
 }
@@ -160,10 +163,17 @@ export async function openBackup(db: AppDb, file: Uint8Array, password: string |
   return { manifest, data: dataJson, files, counts, createdAt: manifest.createdAt, bytes: file.length };
 }
 
+/** The phone's current folders wait here during a restore, so a failure can put them back. */
+export const RESTORE_OLD = 'restore-old';
+
 /**
- * Step 3, "Replace": files to a staging folder (space checked first: a full phone fails before anything changes), all
- * rows in one transaction (a bad row rolls everything back), then the staged folders swap in. This phone's own
- * settings (onboarding, tips seen, last backup) are kept; "Last backup" becomes the file's date when that is newer.
+ * Step 3, "Replace". Order (every write / move awaited — expo-file-system's are Promises):
+ *  1. space check, then every file of the backup written to a staging folder (fails → staging removed, nothing changed);
+ *  2. the phone's folders moved aside, the staged ones moved in (a failed move → the old folders go back);
+ *  3. all rows in one transaction (a bad row rolls back → the old folders go back too);
+ *  4. only then the old folders are deleted.
+ * So any failure leaves the phone's rows and files as they were. This phone's own settings (onboarding, tips seen,
+ * last backup) are kept; "Last backup" becomes the file's date when that is newer.
  */
 export async function restoreBackup(deps: BackupDeps, opened: OpenedBackup, onStep?: OnStep): Promise<void> {
   const { db, files } = deps;
@@ -171,6 +181,7 @@ export async function restoreBackup(deps: BackupDeps, opened: OpenedBackup, onSt
   const need = Object.values(opened.files).reduce((n, b) => n + b.length, 0);
   if (files.freeBytes() < need + SPACE_MARGIN) throw new BackupError('no_space');
   files.deleteDir(RESTORE_STAGING);
+  files.deleteDir(RESTORE_OLD);
   try {
     for (const [path, bytes] of Object.entries(opened.files)) await files.writeBytes(`${RESTORE_STAGING}/${path}`, bytes);
   } catch (e) {
@@ -178,31 +189,49 @@ export async function restoreBackup(deps: BackupDeps, opened: OpenedBackup, onSt
     throw e;
   }
 
-  const phone = getSettings(db) as unknown as Record<string, unknown>;
-  const keep = DEVICE_LOCAL_SETTINGS.map((key) => ({ key, value: JSON.stringify(phone[key]) }));
-  const local = new Set<string>(DEVICE_LOCAL_SETTINGS);
-  const settingsOf = (fromFile: { key: string; value: string }[]) => [...fromFile.filter((r) => typeof r.key === 'string' && typeof r.value === 'string' && !local.has(r.key)), ...keep];
-
-  const resume = deps.suspendLive?.();
-  try {
-    await replaceAllDataJson(db, opened.data, settingsOf);
-  } catch (e) {
-    resume?.();
-    files.deleteDir(RESTORE_STAGING);
-    throw new BackupError('corrupt', `rows: ${(e as Error)?.message ?? e}`);
-  }
-  const last = getSettings(db).lastBackupAt;
-  const now = deps.now?.() ?? new Date();
-  const fileAt = clampToNow(opened.createdAt, now);
-  if (fileAt && (!last || new Date(last).getTime() < new Date(fileAt).getTime())) {
-    updateSettings(db, { lastBackupAt: fileAt, lastBackupBytes: opened.bytes });
-  }
-  try {
-    for (const root of BACKUP_ROOTS) {
-      files.deleteDir(root);
-      await files.moveDir(`${RESTORE_STAGING}/${root}`, root);
+  // What has happened to each folder so far, to undo exactly that (a failed move-aside must not delete the folder).
+  const aside: string[] = [];
+  const movedIn = new Set<string>();
+  const putBack = async () => {
+    for (const root of [...aside].reverse()) {
+      if (movedIn.has(root)) files.deleteDir(root);
+      await files.moveDir(`${RESTORE_OLD}/${root}`, root);
     }
     files.deleteDir(RESTORE_STAGING);
+    files.deleteDir(RESTORE_OLD);
+  };
+  const resume = deps.suspendLive?.();
+  try {
+    try {
+      for (const root of BACKUP_ROOTS) {
+        await files.moveDir(root, `${RESTORE_OLD}/${root}`);
+        aside.push(root);
+        await files.moveDir(`${RESTORE_STAGING}/${root}`, root);
+        movedIn.add(root);
+      }
+    } catch (e) {
+      await putBack();
+      throw e;
+    }
+
+    const phone = getSettings(db) as unknown as Record<string, unknown>;
+    const keep = DEVICE_LOCAL_SETTINGS.map((key) => ({ key, value: JSON.stringify(phone[key]) }));
+    const local = new Set<string>(DEVICE_LOCAL_SETTINGS);
+    const settingsOf = (fromFile: { key: string; value: string }[]) => [...fromFile.filter((r) => typeof r.key === 'string' && typeof r.value === 'string' && !local.has(r.key)), ...keep];
+    try {
+      await replaceAllDataJson(db, opened.data, settingsOf);
+    } catch (e) {
+      await putBack();
+      throw new BackupError('corrupt', `rows: ${(e as Error)?.message ?? e}`);
+    }
+    files.deleteDir(RESTORE_OLD);
+    files.deleteDir(RESTORE_STAGING);
+
+    const last = getSettings(db).lastBackupAt;
+    const fileAt = clampToNow(opened.createdAt, deps.now?.() ?? new Date());
+    if (fileAt && (!last || new Date(last).getTime() < new Date(fileAt).getTime())) {
+      updateSettings(db, { lastBackupAt: fileAt, lastBackupBytes: opened.bytes });
+    }
   } finally {
     resume?.();
     deps.tablesChanged?.(TABLE_NAMES);

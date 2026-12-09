@@ -52,7 +52,8 @@ export const expoBackupFiles: BackupFiles = {
     const f = docFile(path);
     if (f.exists) f.delete();
     f.create();
-    f.write(bytes);
+    // write() is a Promise in expo-file-system 58: resolved = every byte is on disk.
+    await f.write(bytes);
   },
   deleteDir(path) {
     const d = docDir(path);
@@ -61,16 +62,21 @@ export const expoBackupFiles: BackupFiles = {
   async moveDir(from, to) {
     const src = docDir(from);
     if (!src.exists) return;
+    const parts = to.split('/');
+    const name = parts.pop();
+    if (name !== from.split('/').pop()) throw new Error('moveDir keeps the folder name');
     const dest = docDir(to);
     if (dest.exists) dest.delete();
-    // move() into the parent keeps the folder's own name; the staged folder is named like the root already.
-    src.move(new Directory(Paths.document));
+    const parent = parts.length ? new Directory(Paths.document, ...parts) : new Directory(Paths.document);
+    if (parts.length) parent.create({ idempotent: true, intermediates: true });
+    // move() into the parent keeps the folder's own name; a Promise in expo-file-system 58 (resolved = moved).
+    await src.move(parent);
   },
   freeBytes: () => Paths.availableDiskSpace,
 };
 
 /** Writes the made backup into the cache (for the share sheet); returns its uri. Older exported files are removed. */
-export function writeCacheFile(name: string, bytes: Uint8Array): string {
+export async function writeCacheFile(name: string, bytes: Uint8Array): Promise<string> {
   const dir = new Directory(Paths.cache, 'backup');
   try {
     if (dir.exists) dir.delete();
@@ -80,7 +86,7 @@ export function writeCacheFile(name: string, bytes: Uint8Array): string {
   dir.create({ intermediates: true, idempotent: true });
   const f = new File(dir, name);
   f.create();
-  f.write(bytes);
+  await f.write(bytes);
   return f.uri;
 }
 
@@ -122,7 +128,7 @@ export async function pickBackupFolder(): Promise<PickedFolder | null> {
     async write(name, bytes) {
       for (const item of picked.list()) if (item instanceof File && item.name === name) item.delete();
       const f = picked.createFile(name, BACKUP_MIME);
-      f.write(bytes);
+      await f.write(bytes);
     },
   };
 }

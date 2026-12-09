@@ -12,12 +12,12 @@ export interface PickedFolder {
 }
 
 export interface BackupEnv extends BackupDeps {
-  /** Folder picker; null = cancelled. */
+  /** Folder picker; null = cancelled. Its `write` resolves only once the file is completely written. */
   pickFolder: () => Promise<PickedFolder | null>;
   /** System file picker → the file's bytes; null = cancelled. */
   pickFile: () => Promise<Uint8Array | null>;
-  /** Writes the made file into the cache for the share sheet; returns its uri. */
-  writeCache: (name: string, bytes: Uint8Array) => string;
+  /** Writes the made file into the cache for the share sheet; resolves with its uri once fully written. */
+  writeCache: (name: string, bytes: Uint8Array) => Promise<string>;
   /** Share sheet; false when the phone has none. */
   share: (uri: string) => Promise<boolean>;
 }
@@ -46,7 +46,7 @@ export function makeBackupActions(env: BackupEnv) {
     async backUpAndShare(opts: BackupOptions, onStep?: OnStep): Promise<BackUpResult> {
       updateSettings(env.db, { backupIncludeVideos: opts.includeVideos });
       const made = await buildBackup(env, opts, onStep);
-      const uri = env.writeCache(made.fileName, made.bytes);
+      const uri = await env.writeCache(made.fileName, made.bytes);
       if (!(await env.share(uri))) return { where: 'not_shared' };
       return { where: 'shared', made };
     },

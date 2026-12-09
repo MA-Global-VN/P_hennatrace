@@ -11,8 +11,11 @@
   Everything is checked before anything is written. `pack` (fflate, all JS) = the "old app" reference for tests.
 - `service.ts` — `buildBackup` (password optional, "Include videos" off leaves videos, their thumbs and their result rows
   out), `estimateBackup` (S-14 "About 152 MB"), `inspectBackup` (needs a password?), `openBackup` (decrypt + check),
-  `restoreBackup` (space check → staging folder → rows in one transaction → swap folders; phone-only settings kept:
-  onboarded, tips seen, last backup, sample flag). A bad file never touches the data on the phone.
+  `restoreBackup` (space check → staging folder → old folders moved aside, staged moved in → rows in one transaction →
+  old folders deleted; any failure puts the old folders back; phone-only settings kept: onboarded, tips seen, last
+  backup, sample flag). A bad file — or a restore killed at any write / move — never touches the data on the phone.
+- expo-file-system 58: `File.write / move / copy`, `Directory.move / copy` are **Promises** — always awaited here
+  (2026-12-09 data-loss fix; `asyncWrites.test.ts`; lint `@typescript-eslint/no-floating-promises`).
 - `lastBackup.ts` — "Last backup" clamped to now when the clock went back (A010 B-02).
 - `actions.ts` — S-14 buttons (`backUpToFolder`, `backUpAndShare` + `confirmShared`, `pickRestoreFile`, `open`, `restore`);
   `index.ts` binds them to the phone (`backupActions`, `useBackupStatus`, `backupEstimate`). `native.ts` — expo modules.

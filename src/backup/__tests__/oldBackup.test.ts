@@ -56,7 +56,7 @@ describe('restore of a backup made by an older app', () => {
     expect(deps.files.exists('results/r-old.mp4')).toBe(true);
     expect(getSettings(deps.db).lastBackupAt).toBe('2026-10-05T10:00:00.000+07:00');
     // A new imported design / result never takes an id a restored row already has.
-    const d = saveImportedDesign(deps, { imageUri: deps.files.temp('n.png'), width: 1, height: 1, mode: 'lines', detail: 5, inverted: false, name: 'New' });
+    const d = await saveImportedDesign(deps, { imageUri: deps.files.temp('n.png'), width: 1, height: 1, mode: 'lines', detail: 5, inverted: false, name: 'New' });
     expect(d.ok && d.id).toBe(5);
   });
 });
