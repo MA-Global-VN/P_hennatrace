@@ -18,7 +18,7 @@ import { renderOverlayImage, renderOverlayRGBA, type OverlayRenderInput } from '
 
 import { HennaTimelapse } from '../../modules/henna-timelapse';
 
-import { classifyCameraError, isBenignCameraError, isTorchError } from './errors';
+import { classifyCameraError, isBenignCameraError, isTorchError, retryDelayMs } from './errors';
 import { overlayKey } from './frameOverlay';
 import { fitLongSide, jpegQuality100, PHOTO_JPEG_QUALITY, PHOTO_MAX_LONG_SIDE } from './size';
 import { neutralZoomFor, zoomPresets, type ZoomPreset } from './zoom';
@@ -145,7 +145,43 @@ export function HennaCamera({
 }: HennaCameraProps) {
   const device = useCameraDevice('back');
   const appActive = useAppActive();
-  const isActive = active && appActive && device != null;
+  // Backing off after "camera busy / failed" (errors.ts retryDelayMs): the session is off while resting.
+  const [resting, setResting] = useState(false);
+  const retry = useRef<{ attempt: number; timer: ReturnType<typeof setTimeout> | null; resuming: boolean }>({
+    attempt: 0,
+    timer: null,
+    resuming: false,
+  });
+  const isActive = active && appActive && device != null && !resting;
+
+  const rest = useCallback(() => {
+    const r = retry.current;
+    if (r.timer) clearTimeout(r.timer);
+    const delay = retryDelayMs(r.attempt++);
+    setResting(true);
+    r.timer = setTimeout(() => {
+      r.timer = null;
+      r.resuming = true;
+      setResting(false);
+    }, delay);
+  }, []);
+
+  // Back in the foreground: try again now instead of waiting out the back-off.
+  useEffect(() => {
+    const r = retry.current;
+    if (!appActive || !r.timer) return;
+    clearTimeout(r.timer);
+    r.timer = null;
+    r.resuming = true;
+    setResting(false);
+  }, [appActive]);
+
+  useEffect(
+    () => () => {
+      if (retry.current.timer) clearTimeout(retry.current.timer);
+    },
+    [],
+  );
   const camera = useRef<CameraRef>(null);
   const viewSize = useRef<Size>({ width: 0, height: 0 });
   const nativeFramesFailed = useRef(false);
@@ -219,7 +255,8 @@ export function HennaCamera({
     statusRef.current = onStatus;
   });
   useEffect(() => {
-    if (isActive) statusRef.current?.('starting');
+    // A back-off retry keeps showing "busy" until the camera really runs (no flicker between attempts).
+    if (isActive && !retry.current.resuming) statusRef.current?.('starting');
   }, [isActive]);
   const hasDevice = device != null;
   useEffect(() => {
@@ -361,15 +398,22 @@ export function HennaCamera({
         return;
       }
       onStatus?.(classifyCameraError(err.message), err.message);
+      rest();
     },
-    [onStatus, onTorchError, torch],
+    [onStatus, onTorchError, torch, rest],
   );
   const onInterruption = useCallback(
     (reason: InterruptionReason) => {
       onStatus?.('busy', String(reason));
+      rest();
     },
-    [onStatus],
+    [onStatus, rest],
   );
+  const onStarted = useCallback(() => {
+    retry.current.attempt = 0;
+    retry.current.resuming = false;
+    onStatus?.('running');
+  }, [onStatus]);
 
   return (
     <View style={[styles.fill, style]} onLayout={onLayout}>
@@ -384,10 +428,10 @@ export function HennaCamera({
           zoom={zoom}
           resizeMode="cover"
           mirrorMode="off"
-          onStarted={() => onStatus?.('running')}
+          onStarted={onStarted}
           onError={onError}
           onInterruptionStarted={onInterruption}
-          onInterruptionEnded={() => onStatus?.('running')}
+          onInterruptionEnded={onStarted}
         />
       ) : null}
     </View>
