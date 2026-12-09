@@ -123,7 +123,9 @@ export function HennaCamera({ active, torch, zoom, keepAwake = true, onStatus, o
       hasTorch: device.hasTorch,
       zoomPresets: zoomPresets({ minZoom: device.minZoom, maxZoom: device.maxZoom, neutralZoom: neutral }),
       canFocus: device.supportsFocusMetering || device.supportsExposureMetering,
-      canLockAeAf: device.supportsFocusLocking || device.supportsExposureLocking,
+      // A metering lock (focusTo with adaptiveness 'locked') only needs metering. supports*Locking is about manual
+      // locks and is always false on Android (CameraX has none), which made A13 report "unsupported".
+      canLockAeAf: device.supportsFocusMetering || device.supportsExposureMetering,
       frameSource: Platform.OS === 'android' ? 'snapshot' : 'photo',
     };
   }, [device]);
