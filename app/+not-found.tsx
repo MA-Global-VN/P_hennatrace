@@ -1,18 +1,8 @@
-import { Link, Stack } from 'expo-router';
-import { Text, View } from 'react-native';
+import { Redirect, usePathname } from 'expo-router';
 
-import { routes } from '@/routes';
+import { notFoundTarget } from '@/features/browse/notFound';
 
-/** Unknown path (no deep links in 1.0): a way back to Library. Unthemed until 3A. */
+/** Unknown path (e.g. hennatrace://library): straight to the matching tab, else Library — never a blank page. */
 export default function NotFoundScreen() {
-  return (
-    <>
-      <Stack.Screen options={{ title: '' }} />
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
-        <Link href={routes.library()}>
-          <Text>Library</Text>
-        </Link>
-      </View>
-    </>
-  );
+  return <Redirect href={notFoundTarget(usePathname())} />;
 }
