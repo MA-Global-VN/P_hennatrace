@@ -56,6 +56,19 @@ form kit/sheet/lock-free UI (A009), startupGate/i18n (A010), `shareFile` (A010),
 - Lỗi iOS sửa ngay trong làn đó (không gom sang Bước 5). Simulator không có camera → đường camera ⏭ iOS tới khi có máy.
 - Bước 3B–3D: xong mỗi nhóm màn → Android máy ảo + iOS simulator (ảnh từng màn, sáng/tối, chữ lớn) rồi mới tick.
 
+## Hiệu năng & ổn định (Phương 9/12) — làm đúng từ Bước 3, đo lại trên A13 bản release ở cuối
+- **Mục tiêu:** thao tác thường < 1 s (mở màn, lọc/tìm, lưu kết quả, đổi bước, bật đèn…); mở nguội ≤ 2 s; overlay đè camera ≥ 55 fps,
+  cử chỉ không giật; việc nặng (ghép timelapse, sao lưu/khôi phục, chuyển nét) có tiến độ và không chặn UI.
+- **Không crash / treo / đứng / rò bộ nhớ / mất dữ liệu.** Kịch bản riêng của app:
+  - Camera: vào/ra Trace 20 vòng, ra nền / khoá máy / cuộc gọi giữa lúc vẽ → meminfo không tăng mãi, camera mở lại được.
+  - Timelapse: quay 60 phút (3.600 khung) → bộ nhớ ổn định (khung ghi đĩa, không giữ trong RAM), ghép xong dọn khung tạm; giết app giữa lúc
+    quay / ghép → mở lại không mất ảnh đã lưu, khung mồ côi được dọn.
+  - Dữ liệu lớn: 500 kết quả (ảnh + 20 video), 100 mẫu nhập → My henna / Favorites cuộn mượt (gfxinfo), lọc < 1 s; nạp qua file sao lưu.
+  - Ảnh lớn: nhập ảnh 12 MP / 48 MP, cắt, chuyển nét → không OOM, xem trước ≤ 300 ms sau khi thả thanh trượt.
+  - Giết app giữa lúc lưu kết quả / đổi tên / sao lưu / khôi phục → không hỏng DB, không mất dữ liệu cũ.
+  - logcat không crash / ANR; monkey ×2 hạt trên A13 thật (Bước 6).
+- **Mỗi làn tự đo phần của mình** (jest perf test cho logic, máy ảo cho UI) trước khi coi là xong; số đo ghi trong báo cáo. Không đạt → đo rồi mới sửa.
+
 ## Phase 2 — Bước 2: Mockup (Phương) ∥ phần không giao diện (phiên con)
 Phiên này làm **điều phối**: mở phiên con, kiểm commit, ghép, báo Phương. Phiên con mỗi phiên một worktree
 (`apps/A002-wt/<tên>` + junction node_modules, `memory/facts/app-repo-worktree-sessions.md`), không npm install.
