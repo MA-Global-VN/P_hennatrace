@@ -12,7 +12,8 @@ import { useFavoriteIds, useUserDesigns } from '@/services/app';
 import { fixed, FONT_FAMILY, gridColumns, useTheme } from '@/theme';
 import { EmptyState, Icon, IconButton, Segmented, TAB_TOAST_OFFSET, Txt, useToastOffset } from '@/ui';
 
-import { PatternArt, UserDesignImage } from './art';
+import { PatternArt } from './art';
+import { UserDesignImage } from './userArt';
 import { DesignDialogs, type DesignDialog } from './designDialogs';
 import { formatDay } from './labels';
 import { favoriteItems } from './model';

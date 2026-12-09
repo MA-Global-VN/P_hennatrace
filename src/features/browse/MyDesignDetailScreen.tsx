@@ -7,7 +7,7 @@ import { useUserDesign } from '@/services/app';
 import { fixed, useTheme } from '@/theme';
 import { IconButton, Txt } from '@/ui';
 
-import { UserDesignImage } from './art';
+import { UserDesignImage } from './userArt';
 import { DesignDialogs, type DesignDialog } from './designDialogs';
 import { DrawingHandRow, TraceActions, YourResults } from './detailParts';
 import { formatDay } from './labels';
