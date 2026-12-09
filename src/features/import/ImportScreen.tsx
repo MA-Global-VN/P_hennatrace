@@ -3,7 +3,7 @@
  * 1 Choose (system photo picker — no permission — or "Take a photo"), 2 Crop (Free / Square / 3:4, Rotate, Next),
  * 3 Make lines (preview, Detail 1–10, Invert, Keep photo, name "My design N", Save / Save & trace → S-05 On paper).
  * Too small (< 300 px) / unreadable images say so; leaving from step 2–3 asks "Discard this image?".
- * The line-art core is 2D's (`toLineArt`, TODO(merge 2D) in ./lineArt.ts).
+ * The line-art core is 2D's `src/lineart` (through ./lineArt.ts).
  */
 import { Image } from 'expo-image';
 import { useRouter, type Href } from 'expo-router';
@@ -25,7 +25,7 @@ import { useAndroidKeyboardRoom } from '../settings/keyboardRoom';
 import { fitRect, initialCrop, RATIOS, toImagePixels, type Ratio, type Rect } from './crop';
 import { cameraRefused, chooseFromPhotos, cropTo, pendingPhoto, rotate90, takePhoto, type PickOutcome, type Picked } from './imageOps';
 import { BigChoice, CropFrame, DetailSlider, Stepper } from './ImportParts';
-import { toLineArt, type LineArtResult } from './lineArt';
+import { forgetLineArtSource, toLineArt, type LineArtResult } from './lineArt';
 
 type Problem = 'too_small' | 'unreadable' | null;
 
@@ -55,6 +55,9 @@ export function ImportScreen() {
   const [nameError, setNameError] = useState<string | undefined>();
   const [leaveTo, setLeaveTo] = useState<Href | null>(null);
   const saving = useRef(false);
+  const renderSeq = useRef(0);
+  // Leaving S-07 frees the decoded crop (≤ 2,048 px) and the last preview PNG.
+  useEffect(() => forgetLineArtSource, []);
 
   const discard = useDiscardGuard(!!picked && !leaveTo, { title: t('results:s07.discardTitle'), body: t('results:s07.discardBody') });
 
@@ -131,7 +134,9 @@ export function ImportScreen() {
       setProblem(null);
       setCropped(out);
       setStep(3);
-      setPreview(await toLineArt(out.uri, out, { detail, invert, keepPhoto, preview: true }));
+      const mine = ++renderSeq.current;
+      const first = await toLineArt(out.uri, out, { detail, invert, keepPhoto, preview: true });
+      if (mine === renderSeq.current) setPreview(first);
     } catch {
       setProblem('unreadable');
     }
@@ -141,13 +146,16 @@ export function ImportScreen() {
   // ---------------------------------------------------------------- step 3
   const render = async (opts: { detail?: number; invert?: boolean; keepPhoto?: boolean }) => {
     if (!cropped) return;
+    const mine = ++renderSeq.current;
     setWorking(true);
     try {
-      setPreview(await toLineArt(cropped.uri, cropped, { detail, invert, keepPhoto, ...opts, preview: true }));
+      const next = await toLineArt(cropped.uri, cropped, { detail, invert, keepPhoto, ...opts, preview: true });
+      // Quick slider moves: only the newest request may show (an older one can finish later).
+      if (mine === renderSeq.current) setPreview(next);
     } catch {
       setProblem('unreadable');
     }
-    setWorking(false);
+    if (mine === renderSeq.current) setWorking(false);
   };
 
   const save = async (trace: boolean) => {
