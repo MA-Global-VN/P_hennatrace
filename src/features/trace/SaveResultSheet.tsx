@@ -5,7 +5,7 @@
  */
 import { File } from 'expo-file-system';
 import { Image } from 'expo-image';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -36,6 +36,7 @@ export function SaveResultSheet({
   mode,
   onClose,
   onSaved,
+  onShown,
 }: {
   photo: string;
   designRef: DesignRef | null;
@@ -44,6 +45,8 @@ export function SaveResultSheet({
   /** Dropped (photo deleted). */
   onClose: () => void;
   onSaved: (m: SaveMessage) => void;
+  /** First frame on screen (timing log). */
+  onShown?: () => void;
 }) {
   const { colors, radius } = useTheme();
   const win = useWindowDimensions();
@@ -57,6 +60,10 @@ export function SaveResultSheet({
   const [zoom, setZoom] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const dirty = draftChanged(draft, initial);
+  const [shownCb] = useState(() => onShown);
+  useEffect(() => {
+    requestAnimationFrame(() => shownCb?.());
+  }, [shownCb]);
 
   const close = () => {
     dropTempFile(photo);

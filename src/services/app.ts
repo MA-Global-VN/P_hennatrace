@@ -12,6 +12,8 @@ import { getSettings, type AppSettings } from '@/db/repos/settings';
 import type { ResultRow, UserDesignRow } from '@/db/types';
 import { personSuggestions } from '@/domain/results';
 
+import { cleanupTraceCache } from '@/features/trace/cleanup';
+
 import { cleanUpOnStart } from './housekeeping';
 import { expoFileStore, expoImageTools } from './native/expoFiles';
 import type { AppDeps } from './ports';
@@ -29,6 +31,8 @@ export const appDeps: AppDeps = {
 /** Call once after the first screen settled (app/_layout.tsx: `afterFirstScreen(runStartupHousekeeping)`). */
 export function runStartupHousekeeping(): void {
   cleanUpOnStart(appDeps);
+  // 3C: timelapse frames / unsaved videos and photos left by a killed app (§3.8) — src/timelapse keeps them in cache/.
+  cleanupTraceCache();
 }
 
 // ---------------------------------------------------------------- live hooks

@@ -46,6 +46,7 @@ import {
   tipsToShow,
 } from './model';
 import { SaveResultSheet } from './SaveResultSheet';
+import { cleanupOnTraceOpen } from './cleanup';
 import { CameraStatePanel, CoachMarks, MakingFailed, MakingVideo, SafetyCard, TraceMenu, type CameraPanel, type MenuItem } from './TracePanels';
 import { CaptureRow, FocusMark, LockLayer, OpacitySlider, Palette, PausedBanner, RecPill, RightColumn, StepRow, TopBar, TraceHint } from './TraceControls';
 import { setLastTraceMode } from './session';
@@ -126,6 +127,7 @@ export function TraceScreen() {
   const [dialog, setDialog] = useState<Dialog>(null);
   const [capture, setCapture] = useState<CapturedImage | null>(null);
   const [shooting, setShooting] = useState(false);
+  const shotAt = useRef(0);
   const [coachForced, setCoachForced] = useState(false);
   const [tipsDone, setTipsDone] = useState<string[]>([]);
   const [flash] = useState(() => new Animated.Value(0));
@@ -187,6 +189,10 @@ export function TraceScreen() {
   const recording = isRecordingSession(phase);
   const making = phase === 'making' || phase === 'failed';
   const thumbRef = useRef<string | null>(null);
+  // Leftovers of a killed app (frames, unsaved video / photo) — only while nothing is recording.
+  useEffect(() => {
+    if (tl.recorder && tl.recorder.snapshot.state === 'idle') cleanupOnTraceOpen();
+  }, [tl.recorder]);
   const leaveAfter = useRef(false);
 
   // Gestures blocked while pinned, screen-locked or a sheet / panel covers the design.
@@ -335,6 +341,7 @@ export function TraceScreen() {
     try {
       const img = await camera.current.takePhoto({ overlay: settings.includeDesignInPhotos ? burnIn() : undefined, shutterSound: settings.shutterSound });
       traceLog(`capture ${Date.now() - t0}ms ${img.width}x${img.height}`);
+      shotAt.current = t0;
       setCapture(img);
     } catch {
       showHint(t('trace:s05.photoFailed'), TOAST_MS);
@@ -624,6 +631,7 @@ export function TraceScreen() {
           designRef={ref}
           designName={name}
           mode={mode}
+          onShown={() => traceLog(`shutter → S-08 ${Date.now() - shotAt.current}ms`)}
           onClose={() => setCapture(null)}
           onSaved={(m) => {
             setCapture(null);
