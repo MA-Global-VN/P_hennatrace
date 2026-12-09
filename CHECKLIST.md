@@ -22,7 +22,8 @@
 - [x] Khung theo stack (Expo 58, đủ thư viện, l10n, jest, lint, metro cacheStores, iOS CI, route) — làn 2A (b0bef7f…88e29cf: check xanh 46 test, 21 route trên máy ảo, iOS CI xanh)
 - [x] Kho mẫu: bộ sinh SVG + 48 mẫu + catalog.json + test catalog §8 — làn 2B (a965305)
 - [x] Dữ liệu & logic: DB, repos, lọc/tìm/dịp, biến đổi overlay, trace_state, sao lưu + unit test — làn 2C (c259b1f, a859527; jest, chưa thử máy — thử cùng màn)
-- [ ] Lõi camera: vision-camera + Skia overlay, snapshot, shader ảnh → nét, module henna-timelapse (Kotlin + Swift) — làn 2D · ✅ phần xong (máy ảo, release f1f803c): mẫu đè 45–60 fps, 20 vòng vào/ra PSS phẳng 162–180 MB, 0 crash; còn: đo bản a2799cb (lưới raster, ảnh 12/48 MP, quay dài), iOS run 48216619632
+- [x] Lõi camera: vision-camera + Skia overlay, snapshot, shader ảnh → nét, module henna-timelapse (Kotlin + Swift) — làn 2D, gộp dev 8315b66 (491 test); máy ảo release a2799cb ✅: chụp 510 ms + in mẫu; lineart 12/48 MP xem trước 50–81 ms, PSS 158 MB; timelapse 3.600/3.600 khung, ghép 113,6 s, PSS phẳng 128–144 MB, giết giữa ghép → dọn; quyền camera đủ nhánh; 20 vòng vào/ra PSS 162–180 MB, 0 crash/ANR; iOS ⏳ run 48216619632
+- [ ] A13: mẫu đè ≥ 55 fps ổn định (máy ảo GPU phần mềm 35–60), pinch/xoay 2 ngón, khoá AE/AF — 2D
 - [ ] Theme từ token mockup + icon / splash + UI kit (sau khi nhận mockup) — làn 3A (đã gộp; iOS ✅ run 48031968523; còn Android máy ảo + splash)
 - [ ] F-01 S-01 Onboarding
 - [ ] F-02/03 S-02 Library + S-03 Filters (tìm, chip, sắp xếp, rỗng)
