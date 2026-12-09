@@ -61,6 +61,12 @@ export interface FakeBackupFiles extends BackupFiles {
   movesInFlight: number;
   /** deleteDir calls made while a move was still running. */
   deletesDuringMove: string[];
+  /**
+   * The app is KILLED at this 1-based operation (writes, moves, deletes counted): that operation and every later one
+   * does nothing and throws — no clean-up runs, as after a real crash. Then make a new BackupFiles = the next start.
+   */
+  crashAtOp?: number;
+  ops: number;
 }
 
 /**
@@ -69,7 +75,14 @@ export interface FakeBackupFiles extends BackupFiles {
  */
 export function backupFilesOf(fake: FakeFiles): FakeBackupFiles {
   const under = (dir: string) => [...fake.files.keys()].filter((p) => p.startsWith(`${dir}/`));
+  /** Counts an operation; true = the app is dead (do nothing). */
+  const dead = () => {
+    io.ops++;
+    if (io.crashAtOp && io.ops >= io.crashAtOp) return true;
+    return false;
+  };
   const step = async () => {
+    if (dead()) throw new Error('crash');
     io.calls++;
     const n = io.calls;
     await sleep(fake.delayMs);
@@ -78,6 +91,7 @@ export function backupFilesOf(fake: FakeFiles): FakeBackupFiles {
   };
   const io: FakeBackupFiles = {
     calls: 0,
+    ops: 0,
     movesInFlight: 0,
     deletesDuringMove: [],
     list: (root) => fake.list(root),
@@ -89,8 +103,14 @@ export function backupFilesOf(fake: FakeFiles): FakeBackupFiles {
     },
     openWrite: (p) => memSink((all) => fake.files.set(p, all), step),
     deleteDir(d) {
+      if (dead()) throw new Error('crash');
       if (io.movesInFlight) io.deletesDuringMove.push(d);
       fake.deleteDir(d);
+    },
+    exists: (p) => fake.files.has(p),
+    deleteFile(p) {
+      if (dead()) throw new Error('crash');
+      fake.files.delete(p);
     },
     async moveDir(from, to) {
       io.movesInFlight++;
