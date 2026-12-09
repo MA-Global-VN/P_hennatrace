@@ -26,12 +26,13 @@ async function save(ctx: ReturnType<typeof ImageManipulator.manipulate>): Promis
   return { uri: out.uri, width: out.width, height: out.height };
 }
 
-/** Picked / captured image → JPEG with the long edge ≤ 2,048 (EXIF orientation applied by the manipulator). */
+/**
+ * Picked / captured image → JPEG with the long edge ≤ 2,048 (EXIF orientation applied by the manipulator).
+ * Decoded already downsampled (`maxWidth/maxHeight`): a 48 MP photo never becomes a full 192 MB bitmap
+ * (emulator: +400 MB PSS peak before, see the 3D report).
+ */
 export async function normalize(a: { uri: string; width?: number; height?: number }): Promise<Picked> {
-  const ctx = ImageManipulator.manipulate(a.uri);
-  const size = a.width && a.height ? shrinkTo(a.width, a.height, MAX_IMAGE_EDGE) : null;
-  if (size) ctx.resize(size);
-  const out = await save(ctx);
+  const out = await save(ImageManipulator.manipulate(a.uri, { maxWidth: MAX_IMAGE_EDGE, maxHeight: MAX_IMAGE_EDGE }));
   const again = shrinkTo(out.width, out.height, MAX_IMAGE_EDGE);
   if (!again) return out;
   return save(ImageManipulator.manipulate(out.uri).resize(again));
