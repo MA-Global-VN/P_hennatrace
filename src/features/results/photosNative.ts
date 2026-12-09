@@ -16,3 +16,15 @@ const port: PhotosPort = {
 export const saveToPhotos = (fileUri: string) => saveToPhotosWith(port, fileUri);
 
 export const openAppSettings = () => void Linking.openSettings().catch(() => undefined);
+
+/** S-13 "Auto-save to Photos" switched on: ask now (write-only) so a later save never stops on a prompt. */
+export async function requestPhotosAccess(): Promise<boolean> {
+  try {
+    const now = await MediaLibrary.getPermissionsAsync(true);
+    if (now.granted) return true;
+    if (!now.canAskAgain) return false;
+    return (await MediaLibrary.requestPermissionsAsync(true)).granted;
+  } catch {
+    return false;
+  }
+}
