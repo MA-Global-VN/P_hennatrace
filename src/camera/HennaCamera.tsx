@@ -409,10 +409,20 @@ export function HennaCamera({
     },
     [onStatus, rest],
   );
+  // Running = the camera device is OPEN. "Interruption ended" also fires when the session merely CLOSED after the
+  // error (emulator with the camera HAL stopped): that must not count as running nor reset the back-off.
+  const running = useRef(false);
   const onStarted = useCallback(() => {
+    running.current = true;
     retry.current.attempt = 0;
     retry.current.resuming = false;
     onStatus?.('running');
+  }, [onStatus]);
+  const onStopped = useCallback(() => {
+    running.current = false;
+  }, []);
+  const onInterruptionEnded = useCallback(() => {
+    if (running.current) onStatus?.('running');
   }, [onStatus]);
 
   return (
@@ -429,9 +439,10 @@ export function HennaCamera({
           resizeMode="cover"
           mirrorMode="off"
           onStarted={onStarted}
+          onStopped={onStopped}
           onError={onError}
           onInterruptionStarted={onInterruption}
-          onInterruptionEnded={onStarted}
+          onInterruptionEnded={onInterruptionEnded}
         />
       ) : null}
     </View>
