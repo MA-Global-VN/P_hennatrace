@@ -16,6 +16,7 @@ import { cleanupTraceCache } from '@/features/trace/cleanup';
 
 import { cleanUpOnStart } from './housekeeping';
 import { expoFileStore, expoImageTools } from './native/expoFiles';
+import { makeVideoThumb } from './native/videoThumb';
 import type { AppDeps } from './ports';
 
 const hex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
@@ -23,7 +24,7 @@ const hex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, '
 export const appDeps: AppDeps = {
   db,
   files: expoFileStore,
-  images: expoImageTools,
+  images: { ...expoImageTools, makeVideoThumb },
   clock: { now: () => new Date() },
   token: () => hex(getRandomBytes(4)),
 };
