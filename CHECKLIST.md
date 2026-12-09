@@ -36,7 +36,7 @@
 - [ ] F-12 Chụp + S-08 Save result
 - [ ] F-13 Timelapse: quay / tạm dừng / ra nền / ghép + S-09
 - [ ] F-14 S-06 Lightbox (độ sáng tối đa, độ dày nét)
-- [ ] F-15 S-07 Import → nét (chọn / chụp, cắt, Detail, Invert, Keep photo) · ✅ phần xong (3D d30cfb1, 51186a4; máy ảo): chọn ảnh, cắt Free/Square/3:4, xoay, Detail/Invert, Save; 48 MP không OOM · còn: nối lineart thật của 2D, "Take a photo" (camera), PSS đỉnh ~1 GB với 48 MP (giảm trước khi thử A13), iOS run 48213410882
+- [ ] F-15 S-07 Import → nét (chọn / chụp, cắt, Detail, Invert, Keep photo) · ✅ phần xong (3D d30cfb1, 51186a4; máy ảo): chọn ảnh, cắt Free/Square/3:4, xoay, Detail/Invert, Save; 48 MP không OOM · còn: nối lineart thật của 2D, "Take a photo" (camera), 48 MP đã giảm còn +69 MB (đỉnh 413 MB, d0cde85), iOS run 48213410882
 - [ ] F-16 S-10 Favorites + My designs
 - [x] F-17 S-11 My henna + S-12 Result detail (sửa, chia sẻ, lưu Ảnh, xoá) — 3D d8484f7, 51186a4, 1989e57 (gộp dev ac12628); máy ảo ✅ đủ luồng; 500 kết quả lọc < 1 ms, cuộn p90 46 ms; iOS ⏳ run 48213410882; theo dõi PSS 600→674 MB (bản dev) khi đo A13 release
 - [x] F-18 S-13 Settings — 3D bdbf55e, 33e30c7 (gộp dev ac12628); máy ảo ✅ đủ dòng, tối, chữ 200 %; iOS ⏳
@@ -45,6 +45,7 @@
 - [x] F-21 S-19 Delete all data — 3D 6d38196, 51186a4 (gộp dev ac12628); máy ảo ✅ gõ DELETE → xoá file + DB → Onboarding, bàn phím không che; iOS ⏳
 - [ ] Lỗi: ghi/chuyển file không await (expo-file-system 58 async) ở `src/backup/native.ts`, `src/services/native/expoFiles.ts` → mất file khi khôi phục / mất khung timelapse — 2C đang sửa + lint no-floating-promises
 - [ ] Lỗi: khôi phục file sao lưu 130 MB hết bộ nhớ (đọc cả file vào RAM) → sao lưu/khôi phục theo luồng — 2C
+- [ ] Nghi rò bộ nhớ S-12: vào/ra 10 lần mỗi vòng PSS +25–30 MB/vòng, heap Hermes 84→104 MB (bản dev, máy ảo) → đo bản release; S-11 cuộn 500 kết quả +1–2 MB/lượt — 3D
 - [x] Hiệu năng S-13: "Using N MB" với 500 kết quả 2,1 s → 0,1 s (3D 33e30c7, máy ảo; gộp dev ac12628)
 - [ ] Trước đóng: cài mới bản release A13 (khoá dịch thô, màn trắng), biên thời gian, test "backup cũ", chữ 100–200 %
 - [ ] Phương thử vẽ thật trên tay + trên giấy (A13)
