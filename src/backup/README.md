@@ -28,4 +28,9 @@ as `corrupt`). Streamed: never more than a few MiB in memory, whatever the size.
 - Memory: `large.perf.test.ts` (`PERF=1`) backs up and restores 515 MB of real files (500 results + 10 × 30 MB videos).
 - No automatic weekly backup in 1.0 (no stored folder, no background task).
 - TODO(A13): measure PSS during a 500 MB backup / restore on the phone; check the SAF write into a Drive folder.
-- Known gap: the app killed in the middle of "Replace" leaves `restore-old/` — not recovered at the next start yet.
+- `recovery.ts` — the app killed mid-restore: "Replace" first writes `restore-journal.json` (folders that existed / are
+  staged + a random token) and puts the token into settings (`restoreId`) in the SAME transaction as the rows. At the
+  next start `recoverInterruptedRestore` finishes the swap when the token is in the database, else puts the old folders
+  back; staging alone (killed while opening) is removed. Idempotent; `crashRecovery.test.ts` kills at every operation
+  (and kills the recovery too). Call it at start: `runStartupRecovery()` (src/services/app.ts) after `ensureMigrated()`;
+  `runStartupHousekeeping()` runs it again before the orphan clean-up.

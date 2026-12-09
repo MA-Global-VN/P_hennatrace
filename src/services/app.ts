@@ -12,6 +12,8 @@ import { getSettings, type AppSettings } from '@/db/repos/settings';
 import type { ResultRow, UserDesignRow } from '@/db/types';
 import { personSuggestions } from '@/domain/results';
 
+import { recoverInterruptedRestore } from '@/backup/recovery';
+import { expoBackupFiles } from '@/backup/native';
 import { cleanupTraceCache } from '@/features/trace/cleanup';
 
 import { cleanUpOnStart } from './housekeeping';
@@ -29,8 +31,20 @@ export const appDeps: AppDeps = {
   token: () => hex(getRandomBytes(4)),
 };
 
-/** Call once after the first screen settled (app/_layout.tsx: `afterFirstScreen(runStartupHousekeeping)`). */
-export function runStartupHousekeeping(): void {
+/**
+ * A restore killed half-way is finished or rolled back (src/backup/recovery.ts). app/_layout.tsx: await it after
+ * `ensureMigrated()` and before the first screen (it only does work after such a crash; otherwise ~1 ms of checks).
+ */
+export function runStartupRecovery() {
+  return recoverInterruptedRestore({ db, files: expoBackupFiles });
+}
+
+/**
+ * Once the first screen settled (app/_layout.tsx: `afterFirstScreen(() => void runStartupHousekeeping())`):
+ * the restore recovery first (a no-op when already done), then orphan frames / files.
+ */
+export async function runStartupHousekeeping(): Promise<void> {
+  await runStartupRecovery();
   cleanUpOnStart(appDeps);
   // 3C: timelapse frames / unsaved videos and photos left by a killed app (§3.8) — src/timelapse keeps them in cache/.
   cleanupTraceCache();

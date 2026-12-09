@@ -137,7 +137,7 @@ public class HennaTimelapseModule: Module {
         )
         promise.resolve([
           "path": r.path, "durationMs": r.durationMs, "frames": r.frames,
-          "width": r.width, "height": r.height, "skipped": r.skipped,
+          "width": r.width, "height": r.height, "skipped": r.skipped, "timing": r.timing,
         ])
       } catch EncodeError.cancelled {
         promise.reject("ERR_CANCELLED", "Timelapse cancelled")
@@ -160,6 +160,8 @@ public class HennaTimelapseModule: Module {
     let width: Int
     let height: Int
     let skipped: Int
+    /** Diagnostics (ms): decode, draw into the pixel buffer, wait for the encoder, finishWriting. */
+    let timing: [String: Int]
   }
 
   static func prepareImage(src: String, dst: String, maxLongSide: Int, quality: Int) throws -> [String: Any] {
@@ -263,10 +265,19 @@ public class HennaTimelapseModule: Module {
     var written = 0
     var skipped = 0
     var failure: Error?
+    var loadNs: UInt64 = 0
+    var drawNs: UInt64 = 0
+    var waitNs: UInt64 = 0
+    func now() -> UInt64 { DispatchTime.now().uptimeNanoseconds }
     for (i, path) in frames.enumerated() {
       if isCancelled() { failure = EncodeError.cancelled; break }
       let ok: Bool = autoreleasepool {
-        guard let img = loadFrame(path, maxPixel: max(w, h)) else { return false }
+        let t0 = now()
+        let loaded = loadFrame(path, maxPixel: max(w, h))
+        loadNs += now() - t0
+        guard let img = loaded else { return false }
+        let t1 = now()
+        defer { drawNs += now() - t1 }
         guard let pool = adaptor.pixelBufferPool else { return false }
         var pbOut: CVPixelBuffer?
         CVPixelBufferPoolCreatePixelBuffer(nil, pool, &pbOut)
@@ -286,7 +297,9 @@ public class HennaTimelapseModule: Module {
         let dh = Double(img.height) * s
         ctx.interpolationQuality = .high
         ctx.draw(img, in: CGRect(x: (Double(w) - dw) / 2, y: (Double(h) - dh) / 2, width: dw, height: dh))
+        let t2 = now()
         while !input.isReadyForMoreMediaData { Thread.sleep(forTimeInterval: 0.005) }
+        waitNs += now() - t2
         return adaptor.append(pb, withPresentationTime: CMTime(value: CMTimeValue(written), timescale: CMTimeScale(fps)))
       }
       if ok { written += 1 } else {
@@ -305,15 +318,22 @@ public class HennaTimelapseModule: Module {
 
     input.markAsFinished()
     writer.endSession(atSourceTime: CMTime(value: CMTimeValue(written), timescale: CMTimeScale(fps)))
+    let t3 = now()
     let done = DispatchSemaphore(value: 0)
     writer.finishWriting { done.signal() }
     done.wait()
+    let finishNs = now() - t3
     guard writer.status == .completed else {
       try? FileManager.default.removeItem(at: tmpURL)
       throw EncodeError.writer(writer.error?.localizedDescription ?? "finishWriting failed")
     }
     try? FileManager.default.removeItem(at: outURL)
     try FileManager.default.moveItem(at: tmpURL, to: outURL)
-    return EncodeResult(path: outURL.path, durationMs: written * 1000 / fps, frames: written, width: w, height: h, skipped: skipped)
+    let ms = { (ns: UInt64) in Int(ns / 1_000_000) }
+    // drawMs includes the encoder wait and append (the defer closes after them); waitMs is that wait alone.
+    let timing = ["loadMs": ms(loadNs), "drawMs": ms(drawNs), "waitMs": ms(waitNs), "finishMs": ms(finishNs)]
+    return EncodeResult(
+      path: outURL.path, durationMs: written * 1000 / fps, frames: written, width: w, height: h, skipped: skipped,
+      timing: timing)
   }
 }

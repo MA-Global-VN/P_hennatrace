@@ -87,6 +87,11 @@ export const expoBackupFiles: BackupFiles = {
     const d = docDir(path);
     if (d.exists) d.delete();
   },
+  exists: (path) => docFile(path).exists,
+  deleteFile(path) {
+    const f = docFile(path);
+    if (f.exists) f.delete();
+  },
   async moveDir(from, to) {
     const src = docDir(from);
     if (!src.exists) return;

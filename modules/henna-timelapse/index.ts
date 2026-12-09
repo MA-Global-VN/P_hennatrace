@@ -10,6 +10,8 @@ export type TimelapseResult = {
   width: number;
   height: number;
   skipped: number;
+  /** iOS only, diagnostics: ms spent decoding, drawing (incl. encoder wait), waiting for the encoder, finishing. */
+  timing?: { loadMs: number; drawMs: number; waitMs: number; finishMs: number };
 };
 
 export type PreparedImage = { path: string; width: number; height: number; sourceWidth: number; sourceHeight: number };
