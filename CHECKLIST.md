@@ -40,7 +40,7 @@
 - [x] F-17 S-11 My henna + S-12 Result detail (sửa, chia sẻ, lưu Ảnh, xoá) — 3D d8484f7, 51186a4, 1989e57 (wt/3d-results, chờ gộp); máy ảo ✅ đủ luồng; 500 kết quả lọc < 1 ms, cuộn p90 46 ms; iOS ⏳ run 48213410882; theo dõi PSS 600→674 MB (bản dev) khi đo A13 release
 - [x] F-18 S-13 Settings — 3D bdbf55e, 33e30c7 (chờ gộp); máy ảo ✅ đủ dòng, tối, chữ 200 %; iOS ⏳
 - [ ] F-19 S-14 Backup & restore (mật khẩu tuỳ chọn, kèm video, lỗi) · ✅ phần xong (3D 1d7e62d; máy ảo): sao lưu qua Share + mật khẩu, khôi phục đúng/sai mật khẩu, file hỏng, giết app giữa chừng → dữ liệu cũ nguyên · còn: 2 lỗi 2C dưới + dọn staging dở, "Save to a folder" (cần A13), iOS
-- [ ] F-20 S-15 How to trace, S-16 Safety, S-17 Credits, S-18 Privacy & about · S-17/S-18 code xong (3D 6d38196), chưa thử máy ảo; S-15/S-16 của 3B
+- [ ] F-20 S-15 How to trace, S-16 Safety, S-17 Credits, S-18 Privacy & about · ✅ phần xong: S-17/S-18 (3D 6d38196, máy ảo: danh sách 48 mẫu + giấy phép, version, điều hướng, logcat sạch) · còn: S-15/S-16 (3B), email liên hệ S-18 (chờ Phương), iOS
 - [x] F-21 S-19 Delete all data — 3D 6d38196, 51186a4 (chờ gộp); máy ảo ✅ gõ DELETE → xoá file + DB → Onboarding, bàn phím không che; iOS ⏳
 - [ ] Lỗi: ghi/chuyển file không await (expo-file-system 58 async) ở `src/backup/native.ts`, `src/services/native/expoFiles.ts` → mất file khi khôi phục / mất khung timelapse — 2C đang sửa + lint no-floating-promises
 - [ ] Lỗi: khôi phục file sao lưu 130 MB hết bộ nhớ (đọc cả file vào RAM) → sao lưu/khôi phục theo luồng — 2C
