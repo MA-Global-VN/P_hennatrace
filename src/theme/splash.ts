@@ -20,6 +20,21 @@ export function hideSplash(): void {
   SplashScreen.hideAsync().catch(() => {});
 }
 
+/**
+ * The first screen calls this once its real content is drawn (Library: the grid's first cards; onboarding: its page),
+ * so the splash goes straight to content — no empty paper in between. Hidden the frame after.
+ */
+export function firstContentShown(): void {
+  if (hidden) return;
+  requestAnimationFrame(hideSplash);
+}
+
+/**
+ * After the root's first screen mounts, at most this long on the splash waiting for `firstContentShown()` (a screen
+ * that never calls it — a deep link, the crash / database screens — still shows within this).
+ */
+export const FIRST_CONTENT_FALLBACK_MS = 1500;
+
 /** Never more than this on the splash, whatever is still loading (mockup: splash ≤ 1 s on a warm start). */
 export const SPLASH_MAX_MS = 4000;
 
