@@ -49,10 +49,11 @@ form kit/sheet/lock-free UI (A009), startupGate/i18n (A010), `shareFile` (A010),
   ghép thử (`git merge-tree`), chạy check trên bản ghép rồi mới vào `dev`. Không push `main`, không tag, không tạo khoá.
 
 ## iOS thử song song, không dồn cuối (Phương 8/12)
-- Phần nào thử được trên Android (máy ảo trước, A13 sau) thì **chạy iOS luôn**: đẩy commit lên `qa-ios/<làn>` (vd `qa-ios/2d`,
+- **Nơi chạy: repo QA cá nhân `phamphuongphuongnd/A002-qa-ios` (Public) — KHÔNG chạy trên repo tổ chức MA-Global-VN (giới hạn phút/tháng; Phương 9/12).**
+- Phần nào thử được trên Android (máy ảo trước, A13 sau) thì **chạy iOS luôn**: `git push https://github.com/phamphuongphuongnd/A002-qa-ios.git <commit>:refs/heads/qa-ios/<làn>` (vd `qa-ios/2d`,
   `qa-ios/3b`) → workflow QA iOS (build Release simulator + mở app + ảnh), mỗi làn một nhóm concurrency, không huỷ nhau.
 - Bắt buộc chạy khi đổi native/Swift, font/icon/splash/theme, thêm màn; mỗi lần gộp vào `dev` chạy thêm 1 lượt trên bản gộp.
-  Không chạy cho từng commit JS (repo Private: phút macOS ×10).
+  Không chạy cho từng commit JS. Trước mỗi lần push repo QA: grep bí mật sạch, không force.
 - Lỗi iOS sửa ngay trong làn đó (không gom sang Bước 5). Simulator không có camera → đường camera ⏭ iOS tới khi có máy.
 - Bước 3B–3D: xong mỗi nhóm màn → Android máy ảo + iOS simulator (ảnh từng màn, sáng/tối, chữ lớn) rồi mới tick.
 
