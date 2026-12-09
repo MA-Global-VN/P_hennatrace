@@ -22,7 +22,8 @@
 - [x] Khung theo stack (Expo 58, đủ thư viện, l10n, jest, lint, metro cacheStores, iOS CI, route) — làn 2A (b0bef7f…88e29cf: check xanh 46 test, 21 route trên máy ảo, iOS CI xanh)
 - [x] Kho mẫu: bộ sinh SVG + 48 mẫu + catalog.json + test catalog §8 — làn 2B (a965305)
 - [x] Dữ liệu & logic: DB, repos, lọc/tìm/dịp, biến đổi overlay, trace_state, sao lưu + unit test — làn 2C (c259b1f, a859527; jest, chưa thử máy — thử cùng màn)
-- [ ] Lõi camera: vision-camera + Skia overlay, snapshot, shader ảnh → nét, module henna-timelapse (Kotlin + Swift) — làn 2D
+- [x] Lõi camera: vision-camera + Skia overlay, snapshot, shader ảnh → nét, module henna-timelapse (Kotlin + Swift) — làn 2D, gộp dev 8315b66 (491 test); máy ảo release a2799cb ✅: chụp 510 ms + in mẫu; lineart 12/48 MP xem trước 50–81 ms, PSS 158 MB; timelapse 3.600/3.600 khung, ghép 113,6 s, PSS phẳng 128–144 MB, giết giữa ghép → dọn; quyền camera đủ nhánh; 20 vòng vào/ra PSS 162–180 MB, 0 crash/ANR; iOS ⏳ run 48216619632
+- [ ] A13: mẫu đè ≥ 55 fps ổn định (máy ảo GPU phần mềm 35–60), pinch/xoay 2 ngón, khoá AE/AF — 2D
 - [ ] Theme từ token mockup + icon / splash + UI kit (sau khi nhận mockup) — làn 3A (đã gộp; iOS ✅ run 48031968523; còn Android máy ảo + splash)
 - [ ] F-01 S-01 Onboarding
 - [ ] F-02/03 S-02 Library + S-03 Filters (tìm, chip, sắp xếp, rỗng)
@@ -35,13 +36,17 @@
 - [ ] F-12 Chụp + S-08 Save result
 - [ ] F-13 Timelapse: quay / tạm dừng / ra nền / ghép + S-09
 - [ ] F-14 S-06 Lightbox (độ sáng tối đa, độ dày nét)
-- [ ] F-15 S-07 Import → nét (chọn / chụp, cắt, Detail, Invert, Keep photo)
+- [ ] F-15 S-07 Import → nét (chọn / chụp, cắt, Detail, Invert, Keep photo) · ✅ phần xong (3D … 746a53c, 2d3a535; máy ảo): chọn ảnh, cắt, xoay, line art THẬT (nét đen / Invert / Keep photo), lưu PNG 2048 → Favorites; xem trước 89–231 ms, lưu 509 ms, 48 MP +69 MB · còn: "Take a photo" (cần máy có camera: emulator-5570 hoặc A13), iOS run 48223094980
 - [ ] F-16 S-10 Favorites + My designs
-- [ ] F-17 S-11 My henna + S-12 Result detail (sửa, chia sẻ, lưu Ảnh, xoá)
-- [ ] F-18 S-13 Settings
-- [ ] F-19 S-14 Backup & restore (mật khẩu tuỳ chọn, kèm video, lỗi)
-- [ ] F-20 S-15 How to trace, S-16 Safety, S-17 Credits, S-18 Privacy & about
-- [ ] F-21 S-19 Delete all data
+- [x] F-17 S-11 My henna + S-12 Result detail (sửa, chia sẻ, lưu Ảnh, xoá) — 3D d8484f7, 51186a4, 1989e57, 313e3ec (gộp dev); thumb video từ khung cuối MP4; máy ảo ✅ đủ luồng; 500 kết quả lọc < 1 ms, cuộn p90 46 ms; iOS ⏳ run 48213410882; theo dõi PSS 600→674 MB (bản dev) khi đo A13 release
+- [x] F-18 S-13 Settings — 3D bdbf55e, 33e30c7 (gộp dev ac12628); máy ảo ✅ đủ dòng, tối, chữ 200 %; iOS ⏳
+- [ ] F-19 S-14 Backup & restore (mật khẩu tuỳ chọn, kèm video, lỗi) · ✅ phần xong (3D 1d7e62d; máy ảo): sao lưu qua Share + mật khẩu, khôi phục đúng/sai mật khẩu, file hỏng, giết app giữa chừng → dữ liệu cũ nguyên · còn: 2 lỗi 2C dưới + dọn staging dở, "Save to a folder" (cần A13), iOS
+- [ ] F-20 S-15 How to trace, S-16 Safety, S-17 Credits, S-18 Privacy & about · ✅ phần xong: S-17/S-18 (3D 6d38196, d04a1e0 bỏ Contact, máy ảo: danh sách 48 mẫu + giấy phép, version, điều hướng, logcat sạch) · còn: S-15/S-16 (3B), iOS
+- [x] F-21 S-19 Delete all data — 3D 6d38196, 51186a4 (gộp dev ac12628); máy ảo ✅ gõ DELETE → xoá file + DB → Onboarding, bàn phím không che; iOS ⏳
+- [ ] Lỗi: ghi/chuyển file không await (expo-file-system 58 async) ở `src/backup/native.ts`, `src/services/native/expoFiles.ts` → mất file khi khôi phục / mất khung timelapse — 2C đang sửa + lint no-floating-promises
+- [ ] Lỗi: khôi phục file sao lưu 130 MB hết bộ nhớ (đọc cả file vào RAM) → sao lưu/khôi phục theo luồng — 2C
+- [ ] Nghi rò bộ nhớ S-12: vào/ra 10 lần mỗi vòng PSS +25–30 MB/vòng, heap Hermes 84→104 MB (bản dev, máy ảo) → đo bản release; S-11 cuộn 500 kết quả +1–2 MB/lượt — 3D
+- [x] Hiệu năng S-13: "Using N MB" với 500 kết quả 2,1 s → 0,1 s (3D 33e30c7, máy ảo; gộp dev ac12628)
 - [ ] Trước đóng: cài mới bản release A13 (khoá dịch thô, màn trắng), biên thời gian, test "backup cũ", chữ 100–200 %
 - [ ] Phương thử vẽ thật trên tay + trên giấy (A13)
 - [ ] Toàn bộ test xanh + cài chạy trên máy thật → gộp `dev` → `main`; nhắc Phương tạo khoá upload Android

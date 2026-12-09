@@ -11,7 +11,7 @@ export interface SaveResultInput extends ResultDraft {
   kind: ResultKind;
   /** The captured photo / finished MP4, outside the app's folders (temporary until saved). */
   fileUri: string;
-  /** A ready thumbnail (video: a frame from the encoder — TODO(merge 2D)); photos get one made here when missing. */
+  /** A ready thumbnail; when missing one is made here (photo: downsampled; video: its last frame). */
   thumbUri?: string | null;
   durationMs?: number | null;
   designRef: StoredDesignRef | null;
@@ -39,6 +39,12 @@ export async function saveResult(deps: AppDeps, input: SaveResultInput): Promise
       await deps.files.importFile(input.thumbUri, thumb);
       thumbPath = thumb;
     } else if (input.kind === 'photo' && (await deps.images.makeThumb(path, thumb, THUMB_EDGE).catch(() => false))) {
+      thumbPath = thumb;
+    } else if (
+      input.kind === 'video' &&
+      deps.images.makeVideoThumb &&
+      (await deps.images.makeVideoThumb(path, thumb, THUMB_EDGE, Math.max(0, input.durationMs ?? 0)).catch(() => false))
+    ) {
       thumbPath = thumb;
     }
     const iso = at.toISOString();

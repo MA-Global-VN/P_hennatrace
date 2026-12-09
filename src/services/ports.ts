@@ -33,6 +33,8 @@ export interface FileStore {
 export interface ImageTools {
   /** 512 px JPEG thumbnail of a photo in the app (relative paths). false = couldn't (the grid shows the photo itself). */
   makeThumb(fromPath: string, toPath: string, maxEdge: number): Promise<boolean>;
+  /** Thumbnail of a video result: the frame at `atMs` (the last one = the finished henna). Missing = no thumb. */
+  makeVideoThumb?(videoPath: string, toPath: string, maxEdge: number, atMs: number): Promise<boolean>;
 }
 
 export interface Clock {

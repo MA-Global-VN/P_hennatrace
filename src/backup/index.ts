@@ -4,6 +4,7 @@
  */
 import Constants from 'expo-constants';
 
+import { t } from '@/i18n';
 import { db, markTablesChanged, suspendLiveUpdates, useLive } from '@/db';
 import { getSettings } from '@/db/repos/settings';
 import { expoFileStore } from '@/services/native/expoFiles';
@@ -29,8 +30,7 @@ export const backupActions = makeBackupActions({
   pickFile: pickBackupFile,
   openInput,
   output: cacheOutput,
-  // TODO(merge 3A/3D): dialog title from i18n (settings:s14.backUpNow) once the S-14 screen exists.
-  share: (uri) => shareBackupFile(uri, 'Henna Trace backup'),
+  share: (uri) => shareBackupFile(uri, t('settings:s14.backUpNow')),
   tablesChanged: markTablesChanged,
   suspendLive: suspendLiveUpdates,
 });

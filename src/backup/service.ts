@@ -57,7 +57,8 @@ export interface BackupDeps {
   suspendLive?: () => () => void;
 }
 
-export type BackupStep = 'packing' | 'encrypting' | 'checking' | 'restoring';
+/** 'reading' = the picked file is being opened (header, password); 'checking' = its frames are read, checked and staged. */
+export type BackupStep = 'packing' | 'encrypting' | 'reading' | 'checking' | 'restoring';
 export type OnStep = (step: BackupStep) => void;
 
 /** Restore writes here first, so a failure never leaves half the old files and half the new. */
@@ -200,11 +201,12 @@ export interface OpenedBackup {
  */
 export async function openBackup(deps: Pick<BackupDeps, 'db' | 'files'>, src: ByteSource, password: string | null, onStep?: OnStep, onProgress?: OnProgress): Promise<OpenedBackup> {
   const { files } = deps;
-  onStep?.('checking');
+  onStep?.('reading');
   files.deleteDir(RESTORE_STAGING);
   try {
     const read = await readBackupStream(src, password, {
       onManifest: (m) => {
+        onStep?.('checking');
         const need = m.files.reduce((n, f) => n + f.size, 0);
         if (files.freeBytes() < need + SPACE_MARGIN) throw new BackupError('no_space');
       },
