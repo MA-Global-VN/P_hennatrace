@@ -5,6 +5,18 @@ export function classifyCameraError(message: string): 'busy' | 'error' {
     : 'error';
 }
 
+/**
+ * Camera busy / failed: CameraX would retry opening about twice a second forever (another app holds the camera). The
+ * session rests instead and tries again after 1 s, 2 s, 4 s … at most 30 s — and at once when the app comes back to
+ * the foreground or the user taps "Try again" (remount).
+ */
+export const RETRY_FIRST_MS = 1000;
+export const RETRY_MAX_MS = 30_000;
+
+export function retryDelayMs(attempt: number): number {
+  return Math.min(RETRY_MAX_MS, RETRY_FIRST_MS * 2 ** Math.max(0, Math.floor(attempt)));
+}
+
 /** An error this soon after the torch changed is the torch's (VisionCamera reports torch failures through onError). */
 export const TORCH_ERROR_WINDOW_MS = 1500;
 

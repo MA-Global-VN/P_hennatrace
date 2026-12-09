@@ -1,4 +1,4 @@
-import { classifyCameraError, isBenignCameraError, isTorchError, TORCH_ERROR_WINDOW_MS } from '../errors';
+import { classifyCameraError, isBenignCameraError, isTorchError, retryDelayMs, RETRY_MAX_MS, TORCH_ERROR_WINDOW_MS } from '../errors';
 import { fitLongSide, jpegQuality100 } from '../size';
 import { neutralZoomFor, nextZoomPreset, zoomPresets } from '../zoom';
 
@@ -83,5 +83,12 @@ describe('torch errors (A13 power saving: the flash refuses, the camera keeps ru
   test('later or unrelated errors stay camera errors', () => {
     expect(isTorchError('Camera device is already in use!', TORCH_ERROR_WINDOW_MS + 1)).toBe(false);
     expect(isTorchError('Encountered a fatal Camera error!', null)).toBe(false);
+  });
+});
+
+describe('camera busy back-off (no CameraX retry storm)', () => {
+  test('1 s, 2 s, 4 s … capped at 30 s', () => {
+    expect([0, 1, 2, 3, 4, 5, 6, 20].map(retryDelayMs)).toEqual([1000, 2000, 4000, 8000, 16000, RETRY_MAX_MS, RETRY_MAX_MS, RETRY_MAX_MS]);
+    expect(retryDelayMs(-1)).toBe(1000);
   });
 });
