@@ -1,5 +1,4 @@
 import type { FlashListRef } from '@shopify/flash-list';
-import { router } from 'expo-router';
 import { useEffect, useMemo, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -23,6 +22,7 @@ import { libraryModel, occasionCard } from './model';
 import { BigTitle, CollectionsRow, StatusBarScrim, LinkButton, OccasionCard, PatternGrid, RowCard, SectionHeader, sortItems } from './parts';
 import { useMenu, type MenuAnchor } from './PopupMenu';
 import { SearchField } from './SearchField';
+import { push } from './nav';
 
 /** S-02 Library (tab 1): search, placement chips + Filters, occasion card, own image, collections, the grid. */
 export function LibraryScreen() {
@@ -65,7 +65,7 @@ export function LibraryScreen() {
       <BigTitle title={t('library:s02.title')} />
       <SearchField value={query} onChange={setQuery} />
       <ChipRow style={{ marginTop: space[2] }}>
-        <Chip testID="chip-filters" label={t('library:s02.filters')} icon="filters" badge={model.badge || undefined} onPress={() => router.push(routes.filters())} />
+        <Chip testID="chip-filters" label={t('library:s02.filters')} icon="filters" badge={model.badge || undefined} onPress={() => push(routes.filters())} />
         {model.activeChips.length ? (
           // Mockup "filtered": the chips chosen in S-03 (turmeric); a tap removes one.
           model.activeChips.map((c) => (
@@ -83,11 +83,11 @@ export function LibraryScreen() {
       {model.narrowed ? null : (
         <>
           <View style={{ height: space[3] }} />
-          <OccasionCard coming={occ.coming} count={occ.count} onPress={() => router.push(routes.collection(occ.coming.occasion))} />
+          <OccasionCard coming={occ.coming} count={occ.count} onPress={() => push(routes.collection(occ.coming.occasion))} />
           <View style={{ height: space[3] }} />
-          <RowCard testID="own-image" icon="imagePlus" title={t('library:s02.ownTitle')} body={t('library:s02.ownBody')} onPress={() => router.push(routes.importImage())} />
+          <RowCard testID="own-image" icon="imagePlus" title={t('library:s02.ownTitle')} body={t('library:s02.ownBody')} onPress={() => push(routes.importImage())} />
           <SectionHeader title={t('library:s02.collections')} />
-          <CollectionsRow onOpen={(o) => router.push(routes.collection(o))} />
+          <CollectionsRow onOpen={(o) => push(routes.collection(o))} />
         </>
       )}
       <SectionHeader title={model.narrowed ? t('library:s02.designs', { count: model.items.length }) : t('library:s02.allDesigns', { count: model.total })}>

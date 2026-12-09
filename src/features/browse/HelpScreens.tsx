@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -10,6 +9,7 @@ import { Button, Icon, Txt, type IconName } from '@/ui';
 import { MarkupArt } from './art';
 import { leafRingArt } from './illustrations';
 import { AppBar } from './parts';
+import { push } from './nav';
 
 const HOW: [IconName, string, string][] = [
   ['glass', 'library:s15.prop', 'library:s15.propBody'],
@@ -41,7 +41,7 @@ export function HowToTraceScreen() {
             </View>
           </View>
         ))}
-        <Button testID="replay-onboarding" label={t('library:s15.replay')} variant="ghost" block onPress={() => router.push(routes.onboarding())} />
+        <Button testID="replay-onboarding" label={t('library:s15.replay')} variant="ghost" block onPress={() => push(routes.onboarding())} />
       </ScrollView>
     </View>
   );

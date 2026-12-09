@@ -1,5 +1,4 @@
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
 import { useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -15,15 +14,16 @@ import { Button, Icon, Txt } from '@/ui';
 
 import { useMenu, type MenuAnchor } from './PopupMenu';
 import { SectionHeader } from './parts';
+import { push } from './nav';
 
 /** The 3 ways to draw (S-04 / S-04b): Trace on hand (main) · Practice on paper · Lightbox (no camera). */
 export function TraceActions({ design }: { design: DesignRef }) {
   const { space } = useTheme();
   return (
     <View style={{ paddingHorizontal: space[4], paddingTop: space[5], gap: space[2] }}>
-      <Button testID="trace-hand" label={t('library:s04.traceHand')} icon="hand" block onPress={() => router.push(routes.trace(design, { mode: 'hand' }))} />
-      <Button testID="trace-paper" label={t('library:s04.tracePaper')} icon="paper" variant="secondary" block onPress={() => router.push(routes.trace(design, { mode: 'paper' }))} />
-      <Button testID="lightbox" label={t('library:s04.lightbox')} icon="lightbox" variant="ghost" block onPress={() => router.push(routes.lightbox(design))} />
+      <Button testID="trace-hand" label={t('library:s04.traceHand')} icon="hand" block onPress={() => push(routes.trace(design, { mode: 'hand' }))} />
+      <Button testID="trace-paper" label={t('library:s04.tracePaper')} icon="paper" variant="secondary" block onPress={() => push(routes.trace(design, { mode: 'paper' }))} />
+      <Button testID="lightbox" label={t('library:s04.lightbox')} icon="lightbox" variant="ghost" block onPress={() => push(routes.lightbox(design))} />
     </View>
   );
 }
@@ -103,7 +103,7 @@ function ResultThumb({ r }: { r: ResultRow }) {
   return (
     <Pressable
       testID={`result-${r.id}`}
-      onPress={() => router.push(routes.result(r.id))}
+      onPress={() => push(routes.result(r.id))}
       accessibilityRole="button"
       accessibilityLabel={label}
       style={({ pressed }) => [styles.thumb, { borderRadius: radius.md, backgroundColor: colors.paperSunken, opacity: pressed ? 0.8 : 1 }]}

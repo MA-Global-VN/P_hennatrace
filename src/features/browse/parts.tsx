@@ -18,6 +18,7 @@ import { PatternArt } from './art';
 import { comingUpTexts, isUrgent, metaLine, occasionLabel, sortLabel } from './labels';
 import { OCCASION_ART } from './model';
 import type { MenuItem } from './PopupMenu';
+import { push } from './nav';
 
 // ---------------------------------------------------------------- bars and headings
 
@@ -114,7 +115,7 @@ const CatalogCell = memo(function CatalogCell({ p, favorite, color }: { p: Patte
       art={<PatternArt id={p.id} color={color} />}
       favorite={favorite}
       onToggleFavorite={() => onToggleFavorite(p.id)}
-      onPress={() => router.push(routes.pattern(p.id))}
+      onPress={() => push(routes.pattern(p.id))}
     />
   );
 });

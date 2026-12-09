@@ -78,6 +78,7 @@ import { OnboardingScreen } from '../OnboardingScreen';
 import { PatternRouteScreen } from '../PatternDetailScreen';
 import { CollectionScreen } from '../CollectionScreen';
 import { setQuery } from '../libraryStore';
+import { push, resetPushGuard } from '../nav';
 /* eslint-enable import/first */
 
 async function render(el: ReactElement, scheme: Scheme = 'light') {
@@ -115,6 +116,7 @@ beforeEach(() => {
   mockWin.fontScale = 1;
   mockWin.width = 360;
   setQuery('');
+  resetPushGuard();
   jest.clearAllMocks();
 });
 
@@ -213,9 +215,10 @@ describe('S-04 Pattern detail / S-04b My design', () => {
   it('buttons route to S-05 / S-06 with the design ref', async () => {
     mockState.params = { id: 'palm-lotus-01' };
     const root = await render(<PatternRouteScreen />);
-    await act(async () => byTestId(root.container, 'trace-hand').props.onClick());
-    await act(async () => byTestId(root.container, 'trace-paper').props.onClick());
-    await act(async () => byTestId(root.container, 'lightbox').props.onClick());
+    for (const id of ['trace-hand', 'trace-paper', 'lightbox']) {
+      resetPushGuard();
+      await act(async () => byTestId(root.container, id).props.onClick());
+    }
     expect(mockRouter.push.mock.calls.map((c) => c[0])).toEqual([
       '/trace?design=catalog%3Apalm-lotus-01&mode=hand',
       '/trace?design=catalog%3Apalm-lotus-01&mode=paper',
@@ -317,5 +320,14 @@ describe('themes and large text', () => {
     const root = await render(<PatternRouteScreen />);
     const row = byTestId(root.container, 'drawing-hand');
     expect(texts(row).join('|')).toBe('Drawing on|Flips the design for your left hand|Right hand');
+  });
+});
+
+describe('push guard', () => {
+  it('a double tap opens one screen', () => {
+    expect(push('/pattern/a', 1000)).toBe(true);
+    expect(push('/pattern/a', 1300)).toBe(false);
+    expect(push('/pattern/b', 1700)).toBe(true);
+    expect(mockRouter.push.mock.calls.map((c) => c[0])).toEqual(['/pattern/a', '/pattern/b']);
   });
 });

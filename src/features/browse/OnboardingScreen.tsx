@@ -15,6 +15,7 @@ import { leafRingArt, onboardingPhoneArt } from './illustrations';
 import { MarkupArt } from './art';
 import { LinkButton } from './parts';
 import { useOnboarded } from './useOnboarded';
+import { push } from './nav';
 
 const PAGES = 3;
 
@@ -190,7 +191,7 @@ function PageThree() {
         <SafetyBullet icon="clock" color={colors.hennaText} text={t('library:s01.p3.patch')} />
       </View>
       <View style={[styles.center, { marginTop: space[3] }]}>
-        <LinkButton testID="onb-safety" label={t('library:s01.p3.more')} icon="chevR" onPress={() => router.push(routes.safety())} />
+        <LinkButton testID="onb-safety" label={t('library:s01.p3.more')} icon="chevR" onPress={() => push(routes.safety())} />
       </View>
     </View>
   );

@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -16,7 +16,7 @@ import { Dots, DrawingHandRow, NumberedList, TraceActions, YourResults } from '.
 import { difficultyLabel, minutesLabel, placementLabel, stepsLabel, styleOccasionLine } from './labels';
 import { parseDetailId } from './model';
 import { MyDesignDetail } from './MyDesignDetailScreen';
-import { catalogRef } from './nav';
+import { catalogRef, push } from './nav';
 import { onToggleFavorite } from './parts';
 
 /** /pattern/[id]: S-04 for a catalog id, S-04b for `user:<n>` (an imported design). */
@@ -134,7 +134,7 @@ function PatternDetail({ p }: { p: PatternMeta }) {
         <NumberedList items={[t(`library:s04.tips.${difficulty}.1`), t(`library:s04.tips.${difficulty}.2`), t(`library:s04.tips.${difficulty}.3`)]} />
       </View>
       <YourResults design={ref} />
-      <Pressable testID="credit" onPress={() => router.push(routes.credits())} accessibilityRole="link" style={{ paddingHorizontal: space[4], marginTop: space[5], minHeight: 48, justifyContent: 'center' }}>
+      <Pressable testID="credit" onPress={() => push(routes.credits())} accessibilityRole="link" style={{ paddingHorizontal: space[4], marginTop: space[5], minHeight: 48, justifyContent: 'center' }}>
         <Txt variant="bodySm" color="inkMuted">
           {t('library:s04.credit', { source: p.source })}
           <Txt variant="bodySm" style={{ color: colors.hennaText, fontFamily: FONT_FAMILY[600] }}>

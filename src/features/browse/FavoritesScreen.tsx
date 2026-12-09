@@ -17,7 +17,7 @@ import { UserDesignImage } from './userArt';
 import { DesignDialogs, type DesignDialog } from './designDialogs';
 import { formatDay } from './labels';
 import { favoriteItems } from './model';
-import { myDesignHref, userRef } from './nav';
+import { myDesignHref, push, userRef } from './nav';
 import { BigTitle, cellPadding, PatternGrid, StatusBarScrim } from './parts';
 import { useMenu } from './PopupMenu';
 
@@ -95,7 +95,7 @@ function MyDesignsGrid({ top }: { top: ReactElement }) {
   const openMenu = (row: UserDesignRow) =>
     menu.open(
       [
-        { key: 'paper', label: t('library:s04b.tracePaper'), icon: 'paper', onPress: () => router.push(routes.trace(userRef(row.id), { mode: 'paper' })) },
+        { key: 'paper', label: t('library:s04b.tracePaper'), icon: 'paper', onPress: () => push(routes.trace(userRef(row.id), { mode: 'paper' })) },
         { key: 'rename', label: t('library:s04b.rename'), icon: 'edit', onPress: () => setDialog({ kind: 'rename', id: row.id, name: row.name }) },
         { key: 'delete', label: t('library:s04b.delete'), icon: 'trash', danger: true, onPress: () => setDialog({ kind: 'delete', id: row.id, name: row.name }) },
       ],
@@ -119,7 +119,7 @@ function MyDesignsGrid({ top }: { top: ReactElement }) {
             body={t('library:s10.emptyMineBody')}
             actionLabel={t('library:s10.import')}
             actionIcon="imagePlus"
-            onAction={() => router.push(routes.importImage())}
+            onAction={() => push(routes.importImage())}
           />
         }
         renderItem={({ item, index }) => (
@@ -154,7 +154,7 @@ function AddCard() {
   return (
     <Pressable
       testID="import-card"
-      onPress={() => router.push(routes.importImage())}
+      onPress={() => push(routes.importImage())}
       accessibilityRole="button"
       accessibilityLabel={t('library:s10.import')}
       onLayout={(e) => setH(Math.round((e.nativeEvent.layout.width * 4) / 3 + 24 + 42 * Math.min(fontScale, 2)))}
@@ -177,7 +177,7 @@ function DesignCard({ row, onMore, anchorRef }: { row: UserDesignRow; onMore: ()
   return (
     <Pressable
       testID={`design-${row.id}`}
-      onPress={() => router.push(myDesignHref(row.id))}
+      onPress={() => push(myDesignHref(row.id))}
       onLongPress={onMore}
       delayLongPress={400}
       accessibilityRole="button"
