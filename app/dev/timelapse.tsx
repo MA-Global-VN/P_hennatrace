@@ -242,13 +242,25 @@ async function runLong(report: Report, n: number): Promise<void> {
 async function runBig(report: Report): Promise<void> {
   const out: Record<string, unknown> = {};
   for (const name of ['big12.jpg', 'big48.jpg']) {
-    const f = new File(Paths.cache, name);
-    if (!f.exists) {
+    // Debug builds: adb run-as into cache/. Release builds (no run-as): adb push into the app's external files dir.
+    const candidates = [new File(Paths.cache, name).uri];
+    if (Platform.OS === 'android') candidates.push(`file:///sdcard/Android/data/com.mandaglobalvn.hennatrace/files/${name}`);
+    let uri: string | null = null;
+    for (const c of candidates) {
+      try {
+        if (new File(c).exists) uri = c;
+      } catch {
+        // outside the app sandbox for expo-file-system: let the native decoder try
+        if (!uri) uri = c;
+      }
+      if (uri === c) break;
+    }
+    if (!uri) {
       out[name] = 'missing';
       continue;
     }
     const a = performance.now();
-    const src = await loadImageForLineArt(f.uri);
+    const src = await loadImageForLineArt(uri);
     const b = performance.now();
     const prev = makeLineArt(src.image, { detail: DETAIL_DEFAULT, maxLongSide: PREVIEW_LONG_SIDE });
     const c = performance.now();

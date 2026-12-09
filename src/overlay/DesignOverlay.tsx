@@ -1,11 +1,32 @@
-import { BlendMode, Canvas, Group, Path, Picture, Skia, type SkImage, type SkPicture } from '@shopify/react-native-skia';
-import { useMemo } from 'react';
-import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
-import { useDerivedValue, type SharedValue } from 'react-native-reanimated';
+import { BlendMode, Canvas, Group, Image, Path, Picture, Skia, type SkImage, type SkPicture } from '@shopify/react-native-skia';
+import { useMemo, useState } from 'react';
+import { PixelRatio, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { useAnimatedReaction, useDerivedValue, type SharedValue } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { GRID, gridLines } from '@/domain/overlay';
 
-import { overlayMatrix, pixelsPerUnit, type Affine, type OverlayTransform, type Size } from './math';
+import { overlayMatrix, pixelsPerUnit, rasterScaleBucket, type Affine, type OverlayTransform, type Size } from './math';
+
+/** Longest side of the cached raster (px): 1 920 × 2 560 RGBA ≈ 20 MB for a 3:4 design. */
+export const RASTER_MAX_SIDE = 2560;
+
+/**
+ * The design flattened into one CPU image at `pxPerUnit` — drawn every frame as a single textured quad with alpha
+ * (replaying the SVG picture through a full-screen layer each frame cost ~65 ms/frame on the emulator).
+ */
+export function rasterizeDesign(picture: SkPicture, design: Size, pxPerUnit: number): SkImage | null {
+  const w = Math.max(1, Math.round(design.width * pxPerUnit));
+  const h = Math.max(1, Math.round(design.height * pxPerUnit));
+  const surface = Skia.Surface.Make(w, h);
+  if (!surface) return null;
+  const c = surface.getCanvas();
+  c.clear(Skia.Color('transparent'));
+  c.scale(w / design.width, h / design.height);
+  c.drawPicture(picture);
+  surface.flush();
+  return surface.makeImageSnapshot();
+}
 
 /** Grid as two SVG paths (fine lines, centre axes) in design units. */
 export function gridPathData(design: Size): { fine: string; axes: string } {
@@ -85,11 +106,24 @@ export function DesignOverlay({ source, design, view, transform, displayRotation
     return { fine: Skia.Path.MakeFromSVGString(p.fine), axes: Skia.Path.MakeFromSVGString(p.axes) };
   }, [design]);
   // Group opacity through a layer: overlapping strokes don't double up, and Picture ignores a plain paint alpha.
+  // Only used for the first frames, until the raster below exists.
   const layer = useMemo(() => {
     const paint = Skia.Paint();
     paint.setAlphaf(Math.min(1, Math.max(0, opacity)));
     return paint;
   }, [opacity]);
+
+  // Raster resolution follows the zoom in powers of two (UI thread watches, JS re-renders only on a change).
+  const [bucket, setBucket] = useState(0);
+  const pixelRatio = PixelRatio.get();
+  useAnimatedReaction(
+    () => rasterScaleBucket(pixelsPerUnit(view.get(), design, transform.get().scale) * pixelRatio, design, RASTER_MAX_SIDE),
+    (b, prev) => {
+      if (b !== prev) scheduleOnRN(setBucket, b);
+    },
+  );
+  const raster = useMemo(() => (picture && bucket > 0 ? rasterizeDesign(picture, design, bucket) : null), [picture, design, bucket]);
+  const alpha = Math.min(1, Math.max(0, opacity));
 
   const matrix = useDerivedValue(() => {
     return Skia.Matrix(toSkMatrixValues(overlayMatrix(transform.get(), design, view.get(), displayRotation.get())));
@@ -107,7 +141,9 @@ export function DesignOverlay({ source, design, view, transform, displayRotation
             <Path path={grid.axes} strokeWidth={axisStroke} />
           </Group>
         ) : null}
-        {picture ? (
+        {raster ? (
+          <Image image={raster} x={0} y={0} width={design.width} height={design.height} fit="fill" opacity={alpha} />
+        ) : picture ? (
           <Group layer={layer}>
             <Picture picture={picture} />
           </Group>

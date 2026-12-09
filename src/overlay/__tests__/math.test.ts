@@ -11,6 +11,7 @@ import {
   normalizeDegreesW,
   overlayMatrix,
   pixelsPerUnit,
+  rasterScaleBucket,
   snapRotationW,
   viewToCoverImage,
   type OverlayTransform,
@@ -130,5 +131,21 @@ describe('matrices', () => {
     const br = applyAffine(m, 400, 800);
     expect(br.x).toBeCloseTo(1600);
     expect(br.y).toBeCloseTo(2560);
+  });
+});
+
+describe('raster bucket', () => {
+  const d = { width: 300, height: 400 };
+  it('next power of two at or above the on-screen density', () => {
+    expect(rasterScaleBucket(2.88, d, 2560)).toBe(4);
+    expect(rasterScaleBucket(1, d, 2560)).toBe(1);
+    expect(rasterScaleBucket(0.3, d, 2560)).toBe(0.5);
+  });
+  it('capped so the long side stays within maxSide', () => {
+    expect(rasterScaleBucket(14.4, d, 2560)).toBe(6.4);
+  });
+  it('bad input → 1 (capped)', () => {
+    expect(rasterScaleBucket(NaN, d, 2560)).toBe(1);
+    expect(rasterScaleBucket(0, { width: 0, height: 0 }, 2560)).toBe(1);
   });
 });

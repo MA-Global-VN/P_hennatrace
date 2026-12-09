@@ -142,3 +142,16 @@ export function viewToCoverImage(view: Size, image: Size): Affine {
   const k = 1 / ps;
   return [k, 0, 0, k, -offX * k, -offY * k];
 }
+
+/**
+ * Resolution (pixels per design unit) to rasterise the design at: the next power of two at or above what is on
+ * screen, capped so the raster's long side stays ≤ maxSide. Powers of two → it only re-renders when a pinch crosses
+ * 2×, not every frame.
+ */
+export function rasterScaleBucket(onScreenPxPerUnit: number, design: Size, maxSide: number): number {
+  'worklet';
+  const long = Math.max(design.width, design.height);
+  const cap = long > 0 ? maxSide / long : 1;
+  if (!(onScreenPxPerUnit > 0) || !Number.isFinite(onScreenPxPerUnit)) return Math.min(1, cap);
+  return Math.min(Math.pow(2, Math.ceil(Math.log2(onScreenPxPerUnit))), cap);
+}
