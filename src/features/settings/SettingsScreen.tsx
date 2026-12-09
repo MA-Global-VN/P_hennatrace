@@ -16,14 +16,14 @@ import { t } from '@/i18n';
 import { routes } from '@/routes';
 import { appDeps, useSettings } from '@/services/app';
 import { changeSettings, showTipsAgain } from '@/services/appSettings';
-import { formatBytes, storageUse } from '@/services/housekeeping';
-import { expoFileStore } from '@/services/native/expoFiles';
+import { formatBytes } from '@/services/housekeeping';
 import { lineColorHex, useTheme } from '@/theme';
 import { GroupLabel, ListGroup, ListRow, RadioRow, Sheet, Txt, showToast } from '@/ui';
 
 import { dayLabel } from '../results/labels';
 import { openAppSettings, requestPhotosAccess } from '../results/photosNative';
 import { BigTitle, COLUMN_MAX, TabPage } from './AppBar';
+import { usedBytes } from './storageNative';
 
 type Picker = 'mode' | 'hand' | 'colour' | 'speed' | null;
 
@@ -44,7 +44,7 @@ export function SettingsScreen() {
   useFocusEffect(
     useCallback(() => {
       try {
-        setUsing(formatBytes(storageUse(expoFileStore).total));
+        setUsing(formatBytes(usedBytes()));
       } catch {
         setUsing(null);
       }

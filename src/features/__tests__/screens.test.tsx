@@ -50,6 +50,7 @@ jest.mock('@/services/housekeeping', () => ({
   storageUse: () => ({ total: 184_000_000 }),
   deleteAllData: (...a: unknown[]) => mockDeleteAll(...a),
 }));
+jest.mock('@/features/settings/storageNative', () => ({ usedBytes: () => 184_000_000 }));
 jest.mock('@/services/native/expoFiles', () => ({ expoFileStore: { uri: (p: string) => `file:///doc/${p}`, exists: () => true } }));
 jest.mock('@/features/results/photosNative', () => ({ saveToPhotos: jest.fn(), openAppSettings: jest.fn(), requestPhotosAccess: jest.fn() }));
 jest.mock('@/db', () => ({ markTablesChanged: jest.fn() }));
