@@ -22,7 +22,7 @@
 - [x] Khung theo stack (Expo 58, đủ thư viện, l10n, jest, lint, metro cacheStores, iOS CI, route) — làn 2A (b0bef7f…88e29cf: check xanh 46 test, 21 route trên máy ảo, iOS CI xanh)
 - [x] Kho mẫu: bộ sinh SVG + 48 mẫu + catalog.json + test catalog §8 — làn 2B (a965305)
 - [x] Dữ liệu & logic: DB, repos, lọc/tìm/dịp, biến đổi overlay, trace_state, sao lưu + unit test — làn 2C (c259b1f, a859527; jest, chưa thử máy — thử cùng màn)
-- [ ] Lõi camera: vision-camera + Skia overlay, snapshot, shader ảnh → nét, module henna-timelapse (Kotlin + Swift) — làn 2D
+- [ ] Lõi camera: vision-camera + Skia overlay, snapshot, shader ảnh → nét, module henna-timelapse (Kotlin + Swift) — làn 2D · ✅ phần xong (máy ảo, release f1f803c): mẫu đè 45–60 fps, 20 vòng vào/ra PSS phẳng 162–180 MB, 0 crash; còn: đo bản a2799cb (lưới raster, ảnh 12/48 MP, quay dài), iOS run 48216619632
 - [ ] Theme từ token mockup + icon / splash + UI kit (sau khi nhận mockup) — làn 3A (đã gộp; iOS ✅ run 48031968523; còn Android máy ảo + splash)
 - [ ] F-01 S-01 Onboarding
 - [ ] F-02/03 S-02 Library + S-03 Filters (tìm, chip, sắp xếp, rỗng)
@@ -39,9 +39,12 @@
 - [ ] F-16 S-10 Favorites + My designs
 - [ ] F-17 S-11 My henna + S-12 Result detail (sửa, chia sẻ, lưu Ảnh, xoá)
 - [ ] F-18 S-13 Settings
-- [ ] F-19 S-14 Backup & restore (mật khẩu tuỳ chọn, kèm video, lỗi)
+- [ ] F-19 S-14 Backup & restore (mật khẩu tuỳ chọn, kèm video, lỗi) · còn: chờ 2C sửa 2 lỗi dưới
 - [ ] F-20 S-15 How to trace, S-16 Safety, S-17 Credits, S-18 Privacy & about
 - [ ] F-21 S-19 Delete all data
+- [ ] Lỗi: ghi/chuyển file không await (expo-file-system 58 async) ở `src/backup/native.ts`, `src/services/native/expoFiles.ts` → mất file khi khôi phục / mất khung timelapse — 2C đang sửa + lint no-floating-promises
+- [ ] Lỗi: khôi phục file sao lưu 130 MB hết bộ nhớ (đọc cả file vào RAM) → sao lưu/khôi phục theo luồng — 2C
+- [x] Hiệu năng S-13: "Using N MB" với 500 kết quả 2,1 s → 0,1 s (3D 33e30c7, máy ảo; chờ gộp dev)
 - [ ] Trước đóng: cài mới bản release A13 (khoá dịch thô, màn trắng), biên thời gian, test "backup cũ", chữ 100–200 %
 - [ ] Phương thử vẽ thật trên tay + trên giấy (A13)
 - [ ] Toàn bộ test xanh + cài chạy trên máy thật → gộp `dev` → `main`; nhắc Phương tạo khoá upload Android
