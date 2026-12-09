@@ -36,12 +36,12 @@
 - [ ] F-12 Chụp + S-08 Save result
 - [ ] F-13 Timelapse: quay / tạm dừng / ra nền / ghép + S-09
 - [ ] F-14 S-06 Lightbox (độ sáng tối đa, độ dày nét)
-- [ ] F-15 S-07 Import → nét (chọn / chụp, cắt, Detail, Invert, Keep photo) · ✅ phần xong (3D d30cfb1, 51186a4; máy ảo): chọn ảnh, cắt Free/Square/3:4, xoay, Detail/Invert, Save; 48 MP không OOM · còn: nối lineart thật của 2D, "Take a photo" (camera), 48 MP đã giảm còn +69 MB (đỉnh 413 MB, d0cde85), iOS run 48213410882
+- [ ] F-15 S-07 Import → nét (chọn / chụp, cắt, Detail, Invert, Keep photo) · ✅ phần xong (3D … 746a53c, 2d3a535; máy ảo): chọn ảnh, cắt, xoay, line art THẬT (nét đen / Invert / Keep photo), lưu PNG 2048 → Favorites; xem trước 89–231 ms, lưu 509 ms, 48 MP +69 MB · còn: "Take a photo" (cần máy có camera: emulator-5570 hoặc A13), iOS run 48223094980
 - [ ] F-16 S-10 Favorites + My designs
-- [x] F-17 S-11 My henna + S-12 Result detail (sửa, chia sẻ, lưu Ảnh, xoá) — 3D d8484f7, 51186a4, 1989e57 (gộp dev ac12628); máy ảo ✅ đủ luồng; 500 kết quả lọc < 1 ms, cuộn p90 46 ms; iOS ⏳ run 48213410882; theo dõi PSS 600→674 MB (bản dev) khi đo A13 release
+- [x] F-17 S-11 My henna + S-12 Result detail (sửa, chia sẻ, lưu Ảnh, xoá) — 3D d8484f7, 51186a4, 1989e57, 313e3ec (gộp dev); thumb video từ khung cuối MP4; máy ảo ✅ đủ luồng; 500 kết quả lọc < 1 ms, cuộn p90 46 ms; iOS ⏳ run 48213410882; theo dõi PSS 600→674 MB (bản dev) khi đo A13 release
 - [x] F-18 S-13 Settings — 3D bdbf55e, 33e30c7 (gộp dev ac12628); máy ảo ✅ đủ dòng, tối, chữ 200 %; iOS ⏳
 - [ ] F-19 S-14 Backup & restore (mật khẩu tuỳ chọn, kèm video, lỗi) · ✅ phần xong (3D 1d7e62d; máy ảo): sao lưu qua Share + mật khẩu, khôi phục đúng/sai mật khẩu, file hỏng, giết app giữa chừng → dữ liệu cũ nguyên · còn: 2 lỗi 2C dưới + dọn staging dở, "Save to a folder" (cần A13), iOS
-- [ ] F-20 S-15 How to trace, S-16 Safety, S-17 Credits, S-18 Privacy & about · ✅ phần xong: S-17/S-18 (3D 6d38196, máy ảo: danh sách 48 mẫu + giấy phép, version, điều hướng, logcat sạch) · còn: S-15/S-16 (3B), bỏ dòng Contact S-18 (Phương 9/12), iOS
+- [ ] F-20 S-15 How to trace, S-16 Safety, S-17 Credits, S-18 Privacy & about · ✅ phần xong: S-17/S-18 (3D 6d38196, d04a1e0 bỏ Contact, máy ảo: danh sách 48 mẫu + giấy phép, version, điều hướng, logcat sạch) · còn: S-15/S-16 (3B), iOS
 - [x] F-21 S-19 Delete all data — 3D 6d38196, 51186a4 (gộp dev ac12628); máy ảo ✅ gõ DELETE → xoá file + DB → Onboarding, bàn phím không che; iOS ⏳
 - [ ] Lỗi: ghi/chuyển file không await (expo-file-system 58 async) ở `src/backup/native.ts`, `src/services/native/expoFiles.ts` → mất file khi khôi phục / mất khung timelapse — 2C đang sửa + lint no-floating-promises
 - [ ] Lỗi: khôi phục file sao lưu 130 MB hết bộ nhớ (đọc cả file vào RAM) → sao lưu/khôi phục theo luồng — 2C
