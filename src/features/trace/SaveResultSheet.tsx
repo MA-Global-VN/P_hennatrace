@@ -1,0 +1,156 @@
+/**
+ * S-08 Save result (mockup S08SaveResult): a sheet over Trace right after the photo — the camera and the design stay
+ * where they are behind it. Photo (tap → full screen), For / Occasion / Drawn on / Date / Note, "Save" · "Save & add
+ * to Photos" · "Retake". Closing it (swipe, ✕, Back, Retake) drops the photo; after typing it asks "Discard photo?".
+ */
+import { File } from 'expo-file-system';
+import { Image } from 'expo-image';
+import { useState } from 'react';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { localDate } from '@/domain/dates';
+import { draftChanged, newDraft, type ResultDraft } from '@/domain/results';
+import { t } from '@/i18n';
+import type { DesignRef } from '@/routes';
+import { useForSuggestions, useSettings } from '@/services/app';
+import { useTheme } from '@/theme';
+import { Button, haptics, Icon, Sheet, Txt } from '@/ui';
+
+import { ResultFields } from './ResultFields';
+import { saveCapture, type SaveMessage } from './saveFlow';
+
+export function dropTempFile(uri: string): void {
+  try {
+    const f = new File(uri);
+    if (f.exists) f.delete();
+  } catch {
+    // cache folder: the OS cleans it eventually
+  }
+}
+
+export function SaveResultSheet({
+  photo,
+  designRef,
+  designName,
+  mode,
+  onClose,
+  onSaved,
+}: {
+  photo: string;
+  designRef: DesignRef | null;
+  designName: string | null;
+  mode: 'hand' | 'paper' | 'lightbox';
+  /** Dropped (photo deleted). */
+  onClose: () => void;
+  onSaved: (m: SaveMessage) => void;
+}) {
+  const { colors, radius } = useTheme();
+  const settings = useSettings();
+  const people = useForSuggestions('');
+  const [today] = useState(() => localDate(new Date()));
+  const [initial] = useState<ResultDraft>(() => newDraft(today, mode));
+  const [draft, setDraft] = useState<ResultDraft>(initial);
+  const [busy, setBusy] = useState<null | 'save' | 'photos'>(null);
+  const [zoom, setZoom] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const dirty = draftChanged(draft, initial);
+
+  const close = () => {
+    dropTempFile(photo);
+    onClose();
+  };
+
+  const save = async (toPhotos: boolean) => {
+    if (busy) return;
+    setBusy(toPhotos ? 'photos' : 'save');
+    setError(null);
+    const { outcome, message } = await saveCapture({ kind: 'photo', fileUri: photo, designRef, draft }, toPhotos || settings.autoSaveToPhotos);
+    setBusy(null);
+    if (!outcome.ok) {
+      setError(message.text);
+      return;
+    }
+    haptics.success();
+    onSaved(message);
+  };
+
+  return (
+    <>
+      <Sheet
+        visible
+        onClose={close}
+        dirty={dirty && !busy}
+        discard={{ title: t('trace:s08.discardTitle'), body: t('trace:s08.discardBody') }}
+        footer={
+          <View style={{ gap: 6 }}>
+            {error ? (
+              <Txt variant="bodySm" color="dangerText" accessibilityLiveRegion="polite">
+                {error}
+              </Txt>
+            ) : null}
+            <Button testID="save-result" label={t('trace:s08.save')} onPress={() => void save(false)} loading={busy === 'save'} disabled={!!busy} block />
+            <View style={styles.row}>
+              <Button
+                testID="save-photos"
+                label={t('trace:s08.saveAndPhotos')}
+                icon="download"
+                variant="secondary"
+                size="sm"
+                onPress={() => void save(true)}
+                loading={busy === 'photos'}
+                disabled={!!busy}
+                style={{ flexGrow: 1, flexBasis: 200 }}
+              />
+              <Button testID="retake" label={t('trace:s08.retake')} variant="ghost" size="sm" onPress={close} disabled={!!busy} style={{ flexGrow: 0 }} />
+            </View>
+          </View>
+        }
+      >
+        <View style={styles.head}>
+          <Pressable
+            testID="photo-zoom"
+            onPress={() => setZoom(true)}
+            accessibilityRole="imagebutton"
+            accessibilityLabel={t('trace:s08.photoAlt')}
+            style={[styles.thumb, { borderRadius: radius.md, backgroundColor: colors.paperSunken }]}
+          >
+            <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} contentFit="cover" />
+          </Pressable>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Txt accessibilityRole="header" variant="title" maxFontSizeMultiplier={1.3}>
+              {t('trace:s08.title')}
+            </Txt>
+            <Txt variant="bodySm" color="inkMuted" maxFontSizeMultiplier={1.3}>
+              {designName ? t('trace:s08.subtitle', { name: designName }) : t('trace:s08.subtitleNoDesign')}
+            </Txt>
+          </View>
+        </View>
+        <ResultFields draft={draft} onChange={setDraft} people={people} today={today} />
+      </Sheet>
+      <PhotoZoom uri={photo} visible={zoom} onClose={() => setZoom(false)} />
+    </>
+  );
+}
+
+function PhotoZoom({ uri, visible, onClose }: { uri: string; visible: boolean; onClose: () => void }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
+      <Pressable style={styles.zoomBg} onPress={onClose} accessibilityRole="button" accessibilityLabel={t('trace:s08.closeZoom')}>
+        <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="contain" />
+        <View style={[styles.zoomClose, { top: insets.top + 8 }]}>
+          <Icon name="close" size={24} color="#FFFFFF" />
+        </View>
+      </Pressable>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  head: { flexDirection: 'row', gap: 14, alignItems: 'center' },
+  thumb: { width: 72, height: 72, overflow: 'hidden' },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
+  zoomBg: { flex: 1, backgroundColor: '#000000' },
+  zoomClose: { position: 'absolute', right: 12, width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+});
