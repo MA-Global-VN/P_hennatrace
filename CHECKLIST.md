@@ -40,11 +40,11 @@
 - [ ] F-16 S-10 Favorites + My designs
 - [x] F-17 S-11 My henna + S-12 Result detail (sửa, chia sẻ, lưu Ảnh, xoá) — 3D d8484f7, 51186a4, 1989e57, 313e3ec (gộp dev); thumb video từ khung cuối MP4; máy ảo ✅ đủ luồng; 500 kết quả lọc < 1 ms, cuộn p90 46 ms; iOS ⏳ run 48213410882; theo dõi PSS 600→674 MB (bản dev) khi đo A13 release
 - [x] F-18 S-13 Settings — 3D bdbf55e, 33e30c7 (gộp dev ac12628); máy ảo ✅ đủ dòng, tối, chữ 200 %; iOS ⏳
-- [ ] F-19 S-14 Backup & restore (mật khẩu tuỳ chọn, kèm video, lỗi) · ✅ phần xong (3D 1d7e62d; máy ảo): sao lưu qua Share + mật khẩu, khôi phục đúng/sai mật khẩu, file hỏng, giết app giữa chừng → dữ liệu cũ nguyên · còn: 2 lỗi 2C dưới + dọn staging dở, "Save to a folder" (cần A13), iOS
+- [ ] F-19 S-14 Backup & restore (mật khẩu tuỳ chọn, kèm video, lỗi) · ✅ phần xong (3D 71bbeb1, 110c5c3 trên sao lưu luồng 2C 7a4296a; máy ảo, 500 kết quả / 1.000 file): sao lưu có/không mật khẩu ~26–27 s có % thật; xoá hết → khôi phục: sai mật khẩu báo lỗi, đúng → đủ 1.000 file (md5 trùng); No → dữ liệu cũ nguyên · còn: giết app giữa "Replace" tự phục hồi (2C đang làm), "Save to a folder" (A13), đo thời gian khôi phục có mật khẩu trên A13 (máy ảo ~50 s), iOS run 48223094980
 - [ ] F-20 S-15 How to trace, S-16 Safety, S-17 Credits, S-18 Privacy & about · ✅ phần xong: S-17/S-18 (3D 6d38196, d04a1e0 bỏ Contact, máy ảo: danh sách 48 mẫu + giấy phép, version, điều hướng, logcat sạch) · còn: S-15/S-16 (3B), iOS
 - [x] F-21 S-19 Delete all data — 3D 6d38196, 51186a4 (gộp dev ac12628); máy ảo ✅ gõ DELETE → xoá file + DB → Onboarding, bàn phím không che; iOS ⏳
-- [ ] Lỗi: ghi/chuyển file không await (expo-file-system 58 async) ở `src/backup/native.ts`, `src/services/native/expoFiles.ts` → mất file khi khôi phục / mất khung timelapse — 2C đang sửa + lint no-floating-promises
-- [ ] Lỗi: khôi phục file sao lưu 130 MB hết bộ nhớ (đọc cả file vào RAM) → sao lưu/khôi phục theo luồng — 2C
+- [x] Lỗi: ghi/chuyển file không await (expo-file-system 58 async) → 2C await mọi write/move + test move chậm 30 ms + lint no-floating-promises; 2D sửa phần lõi; máy ảo khôi phục đủ 1.000 file
+- [x] Lỗi: khôi phục 130 MB hết bộ nhớ → 2C sao lưu định dạng 2 theo luồng (khối ≤ 1 MiB): 515 MB giữ ≤ 7 MB (jest), máy ảo 43 MB ổn
 - [x] Nghi rò bộ nhớ S-12 → KHÔNG rò ở bản release (3D 2d3a535, máy ảo): S-11→S-12→Back ×60, PSS 127→181–188 rồi chững, nghỉ → 170 MB; Views về 260; mức tăng ở bản dev là do chế độ dev. Mượt p90: Settings 34 ms, S-11 cuộn 38 ms, S-12 vuốt 24 ms; 0 FATAL/ANR/OOM
 - [x] Hiệu năng S-13: "Using N MB" với 500 kết quả 2,1 s → 0,1 s (3D 33e30c7, máy ảo; gộp dev ac12628)
 - [ ] Trước đóng: cài mới bản release A13 (khoá dịch thô, màn trắng), biên thời gian, test "backup cũ", chữ 100–200 %
