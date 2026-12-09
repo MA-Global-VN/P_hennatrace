@@ -1,11 +1,12 @@
+import type { FlashListRef } from '@shopify/flash-list';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CATALOG } from '@/catalog';
-import type { Placement } from '@/catalog/types';
-import { PLACEMENTS, setQuickPlacement } from '@/domain/catalogQuery';
+import type { PatternMeta, Placement } from '@/catalog/types';
+import { PLACEMENTS, setQuickPlacement, toggleFilter } from '@/domain/catalogQuery';
 import { localDate } from '@/domain/dates';
 import { t } from '@/i18n';
 import { routes } from '@/routes';
@@ -16,10 +17,10 @@ import { useTheme } from '@/theme';
 import { Chip, ChipRow, EmptyState, TAB_TOAST_OFFSET, useToastOffset } from '@/ui';
 
 import { PatternArt } from './art';
-import { placementLabel, sortLabel } from './labels';
+import { chipLabel, placementLabel, sortLabel } from './labels';
 import { setQuery, useQuery } from './libraryStore';
 import { libraryModel, occasionCard } from './model';
-import { BigTitle, CollectionsRow, LinkButton, OccasionCard, PatternGrid, RowCard, SectionHeader, sortItems } from './parts';
+import { BigTitle, CollectionsRow, StatusBarScrim, LinkButton, OccasionCard, PatternGrid, RowCard, SectionHeader, sortItems } from './parts';
 import { useMenu, type MenuAnchor } from './PopupMenu';
 import { SearchField } from './SearchField';
 
@@ -46,10 +47,16 @@ export function LibraryScreen() {
     return () => clearTimeout(id);
   }, []);
 
-  const quick = (p: Placement | null) => saveLibraryFilter(appDeps, setQuickPlacement(filter, p));
+  const list = useRef<FlashListRef<PatternMeta>>(null);
+  const toTop = () => list.current?.scrollToOffset({ offset: 0, animated: false });
+  const quick = (p: Placement | null) => {
+    saveLibraryFilter(appDeps, setQuickPlacement(filter, p));
+    toTop();
+  };
   const clearAll = () => {
     clearLibraryFilter(appDeps);
     setQuery('');
+    toTop();
   };
   const openSort = () => menu.open(sortItems(sort, (s) => saveLibraryFilter(appDeps, filter, s)), anchor.current);
 
@@ -59,10 +66,19 @@ export function LibraryScreen() {
       <SearchField value={query} onChange={setQuery} />
       <ChipRow style={{ marginTop: space[2] }}>
         <Chip testID="chip-filters" label={t('library:s02.filters')} icon="filters" badge={model.badge || undefined} onPress={() => router.push(routes.filters())} />
-        <Chip testID="chip-all" label={t('library:s02.all')} selected={model.quick === 'all'} onPress={() => quick(null)} />
-        {PLACEMENTS.map((p) => (
-          <Chip key={p} testID={`chip-${p}`} label={placementLabel(p)} selected={model.quick === p} onPress={() => quick(model.quick === p ? null : p)} />
-        ))}
+        {model.activeChips.length ? (
+          // Mockup "filtered": the chips chosen in S-03 (turmeric); a tap removes one.
+          model.activeChips.map((c) => (
+            <Chip key={`${c.group}:${c.value}`} testID={`active-${c.value}`} label={chipLabel(c)} selected onPress={() => saveLibraryFilter(appDeps, toggleFilter(filter, c.group, c.value as never))} />
+          ))
+        ) : (
+          <>
+            <Chip testID="chip-all" label={t('library:s02.all')} selected={model.quick === 'all'} onPress={() => quick(null)} />
+            {PLACEMENTS.map((p) => (
+              <Chip key={p} testID={`chip-${p}`} label={placementLabel(p)} selected={model.quick === p} onPress={() => quick(model.quick === p ? null : p)} />
+            ))}
+          </>
+        )}
       </ChipRow>
       {model.narrowed ? null : (
         <>
@@ -98,7 +114,8 @@ export function LibraryScreen() {
 
   return (
     <View style={styles.root}>
-      <PatternGrid testID="library-grid" items={model.items} favorites={favorites} header={header} empty={empty} />
+      <PatternGrid listRef={list} testID="library-grid" items={model.items} favorites={favorites} header={header} empty={empty} />
+      <StatusBarScrim />
       {menu.element}
     </View>
   );

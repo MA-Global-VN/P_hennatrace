@@ -17,7 +17,7 @@ import { DesignDialogs, type DesignDialog } from './designDialogs';
 import { formatDay } from './labels';
 import { favoriteItems } from './model';
 import { myDesignHref, userRef } from './nav';
-import { BigTitle, cellPadding, PatternGrid } from './parts';
+import { BigTitle, cellPadding, PatternGrid, StatusBarScrim } from './parts';
 import { useMenu } from './PopupMenu';
 
 /** S-10 Favorites (tab 2): "Favorites | My designs". */
@@ -49,7 +49,12 @@ export function FavoritesScreen() {
       </View>
     </View>
   );
-  return <View style={styles.root}>{segment === 'favorites' ? <FavoritesGrid top={top} /> : <MyDesignsGrid top={top} />}</View>;
+  return (
+    <View style={styles.root}>
+      {segment === 'favorites' ? <FavoritesGrid top={top} /> : <MyDesignsGrid top={top} />}
+      <StatusBarScrim />
+    </View>
+  );
 }
 
 function FavoritesGrid({ top }: { top: ReactElement }) {
@@ -142,13 +147,17 @@ function MyDesignsGrid({ top }: { top: ReactElement }) {
 /** First cell "+ Import image" (mockup: 2 px line inset, henna-soft disc). */
 function AddCard() {
   const { colors, radius } = useTheme();
+  // Same height as a design card next to it: 3:4 image + the name / date block.
+  const [h, setH] = useState<number | undefined>(undefined);
+  const { fontScale } = useWindowDimensions();
   return (
     <Pressable
       testID="import-card"
       onPress={() => router.push(routes.importImage())}
       accessibilityRole="button"
       accessibilityLabel={t('library:s10.import')}
-      style={({ pressed }) => [styles.add, { borderRadius: radius.lg, borderColor: colors.line, opacity: pressed ? 0.7 : 1 }]}
+      onLayout={(e) => setH(Math.round((e.nativeEvent.layout.width * 4) / 3 + 24 + 42 * Math.min(fontScale, 2)))}
+      style={({ pressed }) => [styles.add, { height: h, borderRadius: radius.lg, borderColor: colors.line, opacity: pressed ? 0.7 : 1 }]}
     >
       <View style={[styles.addDisc, { backgroundColor: colors.hennaSoft }]}>
         <Icon name="plus" size={28} color={colors.hennaText} />
@@ -196,7 +205,7 @@ function DesignCard({ row, onMore, anchorRef }: { row: UserDesignRow; onMore: ()
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  add: { aspectRatio: 3 / 4.9, borderWidth: 2, alignItems: 'center', justifyContent: 'center', gap: 10, padding: 12 },
+  add: { minHeight: 200, borderWidth: 2, alignItems: 'center', justifyContent: 'center', gap: 10, padding: 12 },
   addDisc: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
   thumb: { aspectRatio: 3 / 4, overflow: 'hidden' },
   more: { position: 'absolute', top: 4, right: 4 },

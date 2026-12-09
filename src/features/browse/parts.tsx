@@ -2,6 +2,7 @@ import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { router } from 'expo-router';
 import { memo, useCallback, type ReactElement, type ReactNode, type Ref } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Occasion, PatternMeta } from '@/catalog/types';
 import type { SortKey } from '@/domain/catalogQuery';
@@ -86,6 +87,13 @@ export function LinkButton({ label, icon, onPress, accessibilityLabel, testID }:
 /** Sort menu items (S-02 / S-02a "Featured ▾": Featured · Easiest first · Quickest). */
 export function sortItems(current: SortKey, onPick: (s: SortKey) => void): MenuItem[] {
   return (['featured', 'easiest', 'quickest'] as const).map((s) => ({ key: s, label: sortLabel(s), selected: s === current, onPress: () => onPick(s) }));
+}
+
+/** Paper strip under the transparent status bar so a scrolled grid never shows through it (edge-to-edge). */
+export function StatusBarScrim() {
+  const { colors } = useTheme();
+  const top = useSafeAreaInsets().top;
+  return <View pointerEvents="none" style={[styles.scrim, { height: top, backgroundColor: colors.paper }]} />;
 }
 
 // ---------------------------------------------------------------- pattern grid
@@ -266,6 +274,7 @@ export function CollectionsRow({ onOpen }: { onOpen: (o: Occasion) => void }) {
 }
 
 const styles = StyleSheet.create({
+  scrim: { position: 'absolute', left: 0, right: 0, top: 0 },
   appbar: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 2 },
   appbarTitle: { flex: 1, marginHorizontal: 6 },
   sec: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', columnGap: 8 },
@@ -274,7 +283,7 @@ const styles = StyleSheet.create({
   link: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 2 },
   occ: { minHeight: 148, padding: 18, paddingBottom: 16, overflow: 'hidden', justifyContent: 'space-between' },
   occArt: { position: 'absolute', right: -24, top: -16, width: 190, height: 200 },
-  occText: { maxWidth: '72%' },
+  occText: { maxWidth: 210 },
   occGo: { alignSelf: 'flex-start', minHeight: 36, paddingHorizontal: 14, paddingVertical: 6, marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 4 },
   rowcard: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, paddingLeft: 12, paddingRight: 10, minHeight: 72 },
   tile: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },

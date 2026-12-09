@@ -2,7 +2,7 @@
  * Pure selectors of the browse screens (unit-tested): what the Library / Collection / Favorites grids show.
  */
 import type { Occasion, PatternMeta } from '@/catalog/types';
-import { activeFilterCount, countMatches, queryCatalog, quickPlacementOf, visibleFavorites, type LibraryFilter, type SortKey } from '@/domain/catalogQuery';
+import { activeFilterCount, countMatches, queryCatalog, quickPlacementOf, visibleFavorites, type FilterGroup, type LibraryFilter, type SortKey } from '@/domain/catalogQuery';
 import { comingUp, type ComingUp } from '@/domain/occasions';
 import type { IsoDate } from '@/domain/dates';
 
@@ -12,7 +12,21 @@ export interface LibraryModel {
   narrowed: boolean;
   badge: number;
   quick: ReturnType<typeof quickPlacementOf>;
+  /** Filters beyond one quick placement (set in S-03): shown as lit chips instead of the placement row (mockup). */
+  activeChips: ActiveChip[];
   total: number;
+}
+
+export interface ActiveChip {
+  group: FilterGroup;
+  value: string;
+}
+
+/** The S-03 choices in group order; empty when the filter is at most one placement (the quick row shows it). */
+export function activeChips(f: LibraryFilter): ActiveChip[] {
+  const others = f.difficulties.length + f.styles.length + f.occasions.length;
+  if (others === 0 && f.placements.length <= 1) return [];
+  return (['placements', 'difficulties', 'styles', 'occasions'] as const).flatMap((group) => (f[group] as string[]).map((value) => ({ group, value })));
 }
 
 export function libraryModel(catalog: readonly PatternMeta[], filter: LibraryFilter, sort: SortKey, query: string): LibraryModel {
@@ -23,6 +37,7 @@ export function libraryModel(catalog: readonly PatternMeta[], filter: LibraryFil
     narrowed: badge > 0 || q.length > 0,
     badge,
     quick: quickPlacementOf(filter),
+    activeChips: activeChips(filter),
     total: catalog.length,
   };
 }

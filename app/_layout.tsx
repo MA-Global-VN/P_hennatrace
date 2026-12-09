@@ -115,7 +115,7 @@ function RootStack() {
         <Stack.Screen name="collection/[occasion]" options={{ headerShown: false }} />
         <Stack.Screen
           name="filters"
-          options={{ headerShown: false, presentation: 'formSheet', sheetAllowedDetents: 'fitToContents', sheetGrabberVisible: false, contentStyle: { backgroundColor: colors.paperRaised } }}
+          options={{ headerShown: false, presentation: 'formSheet', sheetAllowedDetents: 'fitToContents', sheetGrabberVisible: false, sheetCornerRadius: 28, contentStyle: { backgroundColor: colors.paperRaised } }}
         />
         <Stack.Screen name="pattern/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="trace" options={{ headerShown: false, animation: 'fade' }} />

@@ -8,6 +8,13 @@ export const placementLabel = (p: Placement) => t(`library:labels.placement.${p}
 export const difficultyLabel = (d: Difficulty) => t(`library:labels.difficulty.${d}`);
 export const styleLabel = (s: Style) => t(`library:labels.style.${s}`);
 export const occasionLabel = (o: Occasion) => t(`library:labels.occasion.${o}`);
+/** Label of a lit filter chip (S-02 filtered row). */
+export function chipLabel(c: { group: 'placements' | 'difficulties' | 'styles' | 'occasions'; value: string }): string {
+  if (c.group === 'placements') return placementLabel(c.value as Placement);
+  if (c.group === 'difficulties') return difficultyLabel(c.value as Difficulty);
+  if (c.group === 'styles') return styleLabel(c.value as Style);
+  return occasionLabel(c.value as Occasion);
+}
 export const sortLabel = (s: SortKey) => t(`library:sort.${s}`);
 export const minutesLabel = (m: number) => t('library:labels.minutes', { count: m });
 export const stepsLabel = (n: number) => t('library:labels.steps', { count: n });

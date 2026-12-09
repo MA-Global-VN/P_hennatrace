@@ -8,7 +8,7 @@ import { routes } from '@/routes';
 import { atLeastScale, useTheme } from '@/theme';
 import { EmptyState } from '@/ui';
 
-import { AppBar } from './parts';
+import { AppBar, StatusBarScrim } from './parts';
 
 export function DetailNotFound() {
   const insets = useSafeAreaInsets();
@@ -41,6 +41,7 @@ export function DetailFrame({ title, hero, heroHeight: h, actions, children }: {
         <View style={{ height: h }}>{hero}</View>
         {children}
       </ScrollView>
+      <StatusBarScrim />
       <View style={[styles.bar, { paddingTop: insets.top, backgroundColor: bar ? colors.paper : 'transparent', borderBottomColor: bar ? colors.line : 'transparent' }]}>
         <AppBar title={bar ? title : ''} right={<View style={styles.row}>{actions}</View>} />
       </View>

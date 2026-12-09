@@ -59,7 +59,6 @@ function RenameDialog({ id, name, onClose }: { id: number; name: string; onClose
         maxLength={MAX_DESIGN_NAME_LENGTH}
         showCount
         autoFocus
-        selectTextOnFocus
         returnKeyType="done"
         onSubmitEditing={save}
       />
