@@ -170,37 +170,42 @@ function AddCard() {
   );
 }
 
-/** Imported design card: lines on white, name, date; "⋯" (and long press) → Trace on paper / Rename / Delete. */
+/**
+ * Imported design card: lines on white, name, date; "⋯" (and long press) → Trace on paper / Rename / Delete. The ⋯ is a
+ * sibling over the card (on iOS a pressable card hides buttons inside it from VoiceOver).
+ */
 function DesignCard({ row, onMore, anchorRef }: { row: UserDesignRow; onMore: () => void; anchorRef: (n: ComponentRef<typeof View> | null) => void }) {
   const { colors, radius, shadows, space } = useTheme();
   const date = formatDay(row.createdAt);
   return (
-    <Pressable
-      testID={`design-${row.id}`}
-      onPress={() => push(myDesignHref(row.id))}
-      onLongPress={onMore}
-      delayLongPress={400}
-      accessibilityRole="button"
-      accessibilityLabel={`${row.name}, ${date}`}
-      accessibilityActions={[{ name: 'longpress', label: t('library:s10.designMore', { name: row.name }) }]}
-      onAccessibilityAction={onMore}
-      style={({ pressed }) => [{ backgroundColor: colors.paperRaised, borderRadius: radius.lg, boxShadow: shadows.card, opacity: pressed ? 0.85 : 1 }]}
-    >
-      <View style={[styles.thumb, { backgroundColor: fixed.lightboxBg, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg }]}>
-        <UserDesignImage filePath={row.filePath} />
-        <View ref={anchorRef} collapsable={false} style={styles.more}>
-          <IconButton icon="more" tone="raised" accessibilityLabel={t('library:s10.designMore', { name: row.name })} onPress={onMore} />
+    <View>
+      <Pressable
+        testID={`design-${row.id}`}
+        onPress={() => push(myDesignHref(row.id))}
+        onLongPress={onMore}
+        delayLongPress={400}
+        accessibilityRole="button"
+        accessibilityLabel={`${row.name}, ${date}`}
+        accessibilityActions={[{ name: 'longpress', label: t('library:s10.designMore', { name: row.name }) }]}
+        onAccessibilityAction={onMore}
+        style={({ pressed }) => [{ backgroundColor: colors.paperRaised, borderRadius: radius.lg, boxShadow: shadows.card, opacity: pressed ? 0.85 : 1 }]}
+      >
+        <View style={[styles.thumb, { backgroundColor: fixed.lightboxBg, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg }]}>
+          <UserDesignImage filePath={row.filePath} />
         </View>
+        <View style={{ padding: space[3], gap: 2 }}>
+          <Txt variant="label" numberOfLines={2}>
+            {row.name}
+          </Txt>
+          <Txt variant="bodySm" color="inkMuted">
+            {date}
+          </Txt>
+        </View>
+      </Pressable>
+      <View ref={anchorRef} collapsable={false} style={styles.more}>
+        <IconButton icon="more" tone="raised" accessibilityLabel={t('library:s10.designMore', { name: row.name })} onPress={onMore} />
       </View>
-      <View style={{ padding: space[3], gap: 2 }}>
-        <Txt variant="label" numberOfLines={2}>
-          {row.name}
-        </Txt>
-        <Txt variant="bodySm" color="inkMuted">
-          {date}
-        </Txt>
-      </View>
-    </Pressable>
+    </View>
   );
 }
 

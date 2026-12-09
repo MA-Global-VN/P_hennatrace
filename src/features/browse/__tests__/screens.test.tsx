@@ -331,3 +331,24 @@ describe('push guard', () => {
     expect(mockRouter.push.mock.calls.map((c) => c[0])).toEqual(['/pattern/a', '/pattern/b']);
   });
 });
+
+describe('iOS accessibility: buttons are never inside another button', () => {
+  // A pressable card is ONE element for VoiceOver on iOS: a ♡ / ⋯ inside it can't be reached (3B iOS run 48214256114).
+  const insideButton = (n: TestInstance) => {
+    for (let p = n.parent; p; p = p.parent) if (p.props.accessibilityRole === 'button' && p.props.accessible !== false) return true;
+    return false;
+  };
+  it('♡ on Library cards and ⋯ on My designs cards', async () => {
+    mockState.favorites = ['palm-lotus-01'];
+    let root = await render(<LibraryScreen />);
+    const hearts = root.container.queryAll((n) => /^(Add to|Remove from) Favorites$/.test(String(n.props.accessibilityLabel)) && n.props.accessibilityRole === 'button');
+    expect(hearts.length).toBeGreaterThan(40);
+    expect(hearts.filter(insideButton)).toEqual([]);
+    mockState.params = { segment: 'designs' };
+    mockState.designs = [{ id: 1, name: 'My design 1', filePath: 'designs/d-1.png', createdAt: '2026-11-02T09:00:00' }];
+    root = await render(<FavoritesScreen />);
+    const more = root.container.queryAll((n) => n.props.accessibilityLabel === 'More options for My design 1' && n.props.accessibilityRole === 'button');
+    expect(more).toHaveLength(1);
+    expect(insideButton(more[0]!)).toBe(false);
+  });
+});
