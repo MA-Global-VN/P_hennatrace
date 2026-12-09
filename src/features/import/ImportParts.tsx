@@ -13,6 +13,7 @@ import { fixed, useTheme, withAlpha } from '@/theme';
 import { Icon, Txt, type IconName } from '@/ui';
 
 import { dragCorner, moveRect, type Corner, type Ratio, type Rect } from './crop';
+import { sliderValue } from './sliderValue';
 
 // ---------------------------------------------------------------- stepper
 
@@ -165,12 +166,6 @@ function CornerHandle({ corner, rect, onStart, onDrag }: { corner: Corner; rect:
 }
 
 // ---------------------------------------------------------------- Detail slider
-
-export const sliderValue = (x: number, width: number) => {
-  if (!(width > 0)) return DETAIL_MIN;
-  const f = Math.min(1, Math.max(0, x / width));
-  return Math.round(DETAIL_MIN + f * (DETAIL_MAX - DETAIL_MIN));
-};
 
 /** `onChange` while dragging; `onRelease` once the finger lifts (the preview re-renders then, product.md §3.9). */
 export function DetailSlider({ value, onChange, onRelease, disabled }: { value: number; onChange: (v: number) => void; onRelease: (v: number) => void; disabled?: boolean }) {
