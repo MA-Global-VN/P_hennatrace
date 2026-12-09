@@ -13,6 +13,7 @@ import { ThemeProvider } from '@/theme';
 
 import { galleryRows, MyHennaView } from '../results/MyHennaScreen';
 import { filterResults, peopleOf } from '@/domain/results';
+import { AboutScreen } from '../settings/AboutScreen';
 import { DeleteAllScreen } from '../settings/DeleteAllScreen';
 import { SettingsScreen } from '../settings/SettingsScreen';
 
@@ -218,6 +219,15 @@ describe('S-19 Delete all data', () => {
     await press(pressable(root.container, 'delete-everything'));
     expect(mockDeleteAll).toHaveBeenCalledTimes(1);
     expect(mockRouter.replace).toHaveBeenCalledWith('/onboarding');
+  });
+});
+
+describe('S-18 Privacy & about', () => {
+  it('shows the app, version and promises — no contact row (Phương 9/12)', async () => {
+    const root = await render(<AboutScreen />);
+    const all = texts(root.container);
+    expect(all).toEqual(expect.arrayContaining(['Privacy & about', 'Henna Trace', 'Version 1.0.0 (1)', 'No account', 'No ads', 'No internet']));
+    expect(all.join(' ')).not.toMatch(/Contact|M&A Global|@/);
   });
 });
 
