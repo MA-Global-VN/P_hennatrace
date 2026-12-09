@@ -11,7 +11,8 @@ import { DEFAULT_SETTINGS } from '@/db/repos/settings';
 import type { ResultRow } from '@/db/types';
 import { ThemeProvider } from '@/theme';
 
-import { MyHennaView } from '../results/MyHennaScreen';
+import { galleryRows, MyHennaView } from '../results/MyHennaScreen';
+import { filterResults, peopleOf } from '@/domain/results';
 import { DeleteAllScreen } from '../settings/DeleteAllScreen';
 import { SettingsScreen } from '../settings/SettingsScreen';
 
@@ -132,6 +133,28 @@ describe('S-11 My henna', () => {
     mockWin.fontScale = 2;
     const root = await render(<MyHennaView results={[row('2026-12-06')]} />);
     expect(texts(root.container)).toEqual(expect.arrayContaining(['My henna', '1 result', 'For: Anyone']));
+  });
+});
+
+describe('S-11 perf (PLAN 9/12: each lane measures its part)', () => {
+  it('filters + groups 500 results well under a frame', () => {
+    const people = ['Me', 'Aisha', 'Priya', 'Sara', 'Noor'];
+    const occ = ['wedding', 'eid', 'diwali', 'everyday'] as const;
+    const many = Array.from({ length: 500 }, (_, i) =>
+      row(`20${25 + Math.floor(i / 250)}-${String((i % 12) + 1).padStart(2, '0')}-${String((i % 28) + 1).padStart(2, '0')}`, { person: people[i % 5]!, occasion: occ[i % 4]! }),
+    );
+    const run = (f: { occasion: (typeof occ)[number] | null; person: string | null }) => galleryRows(filterResults(many, f)).length + peopleOf(many).length;
+    run({ occasion: null, person: null }); // warm up
+    const times: number[] = [];
+    for (const f of [{ occasion: null, person: null }, { occasion: 'eid', person: null }, { occasion: null, person: 'aisha' }, { occasion: 'wedding', person: 'Me' }] as const) {
+      const t0 = performance.now();
+      for (let k = 0; k < 10; k++) run(f);
+      times.push((performance.now() - t0) / 10);
+    }
+    const worst = Math.max(...times);
+    console.log(`[perf] S-11 500 results: filter+group+people ${times.map((x) => x.toFixed(2)).join(' / ')} ms (worst ${worst.toFixed(2)})`);
+    expect(galleryRows(many).filter((r) => r.type === 'month')).toHaveLength(24);
+    expect(worst).toBeLessThan(16);
   });
 });
 
