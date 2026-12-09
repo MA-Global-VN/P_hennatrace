@@ -57,7 +57,7 @@ export function makeTestPhotos(): string[] {
     const f = new File(dir, `${s.name}.jpg`);
     if (f.exists) f.delete();
     f.create();
-    f.write(bytes);
+    f.writeSync(bytes);
     out.push(f.uri);
   }
   return out;

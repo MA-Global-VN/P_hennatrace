@@ -171,6 +171,6 @@ export async function saveLineArtPng(img: SkImage, fileUri: string): Promise<str
   const f = new File(fileUri);
   if (f.exists) f.delete();
   f.create({ intermediates: true });
-  f.write(encodePng(img));
+  await f.write(encodePng(img));
   return f.uri;
 }

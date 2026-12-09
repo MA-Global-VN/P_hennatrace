@@ -1,4 +1,4 @@
-import { BlendMode, Canvas, Group, Image, Path, Picture, Skia, type SkImage, type SkPicture } from '@shopify/react-native-skia';
+import { BlendMode, Canvas, Group, Image, PaintStyle, Path, Picture, Skia, type SkImage, type SkPath, type SkPicture } from '@shopify/react-native-skia';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PixelRatio, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { useAnimatedReaction, useDerivedValue, type SharedValue } from 'react-native-reanimated';
@@ -41,6 +41,38 @@ export function rasterizeDesign(picture: SkPicture, design: Size, pxPerUnit: num
   c.clear(Skia.Color('transparent'));
   c.scale(w / design.width, h / design.height);
   c.drawPicture(picture);
+  surface.flush();
+  return surface.makeImageSnapshot();
+}
+
+/**
+ * The grid flattened the same way (vector grid lines under a moving matrix cost ~10 fps on the emulator). Lines are
+ * ~1 / 2 dp at the bucket's resolution, so 0.5–1× that on screen until the next bucket.
+ */
+export function rasterizeGrid(
+  paths: { fine: SkPath; axes: SkPath },
+  design: Size,
+  pxPerUnit: number,
+  color: string,
+  pixelRatio: number,
+): SkImage | null {
+  const w = Math.max(1, Math.round(design.width * pxPerUnit));
+  const h = Math.max(1, Math.round(design.height * pxPerUnit));
+  const surface = Skia.Surface.Make(w, h);
+  if (!surface) return null;
+  const c = surface.getCanvas();
+  c.clear(Skia.Color('transparent'));
+  const sx = w / design.width;
+  const sy = h / design.height;
+  c.scale(sx, sy);
+  const paint = Skia.Paint();
+  paint.setAntiAlias(true);
+  paint.setStyle(PaintStyle.Stroke);
+  paint.setColor(Skia.Color(color));
+  paint.setStrokeWidth((1.5 * pixelRatio) / sx);
+  c.drawPath(paths.fine, paint);
+  paint.setStrokeWidth((2.5 * pixelRatio) / sx);
+  c.drawPath(paths.axes, paint);
   surface.flush();
   return surface.makeImageSnapshot();
 }
@@ -144,6 +176,14 @@ export function DesignOverlay({ source, design, view, transform, displayRotation
   // stroke / zoom bucket changes, and both on leaving the screen.
   useDisposeWhenDropped(raster);
   useDisposeWhenDropped(picture);
+  const gridRaster = useMemo(
+    () =>
+      showGrid && grid.fine && grid.axes && bucket > 0
+        ? rasterizeGrid({ fine: grid.fine, axes: grid.axes }, design, bucket, lineColor, pixelRatio)
+        : null,
+    [showGrid, grid, design, bucket, lineColor, pixelRatio],
+  );
+  useDisposeWhenDropped(gridRaster);
   const alpha = Math.min(1, Math.max(0, opacity));
 
   const matrix = useDerivedValue(() => {
@@ -156,7 +196,9 @@ export function DesignOverlay({ source, design, view, transform, displayRotation
   return (
     <Canvas style={[StyleSheet.absoluteFill, style]} pointerEvents="none">
       <Group matrix={matrix}>
-        {showGrid && grid.fine && grid.axes ? (
+        {gridRaster ? (
+          <Image image={gridRaster} x={0} y={0} width={design.width} height={design.height} fit="fill" opacity={GRID.opacity} />
+        ) : showGrid && grid.fine && grid.axes ? (
           <Group opacity={GRID.opacity} color={lineColor} style="stroke">
             <Path path={grid.fine} strokeWidth={gridStroke} />
             <Path path={grid.axes} strokeWidth={axisStroke} />

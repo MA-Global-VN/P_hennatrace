@@ -239,7 +239,7 @@ function Bench() {
         const f = new File(uri.replace(/\.jpg$/, invert ? '-inv.png' : '-lines.png'));
         if (f.exists) f.delete();
         f.create();
-        f.write(png);
+        f.writeSync(png);
         results.push(`${name} inv=${invert} preview=${preview.width()}x${preview.height()} ${tPrev.toFixed(0)}ms full=${full.width()}x${full.height()} ${tFull.toFixed(0)}ms+png ${Math.round(png.length / 1024)}KB`);
         if (!invert) last = preview;
       }
@@ -306,7 +306,7 @@ function Bench() {
     const paths: string[] = [];
     for (let i = 0; i < 600; i++) {
       const dst = new File(dir, `f-${String(i).padStart(6, '0')}.jpg`);
-      new File(real[Math.floor(i / 30)]!).copy(dst);
+      new File(real[Math.floor(i / 30)]!).copySync(dst);
       paths.push(dst.uri);
     }
     const marks = new Set<number>();

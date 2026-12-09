@@ -73,7 +73,7 @@ function drawFrames(dir: Directory, n: number): string[] {
     surf.flush();
     const f = new File(dir, `f-${String(i).padStart(6, '0')}.jpg`);
     f.create({ overwrite: true });
-    f.write(surf.makeImageSnapshot().encodeToBytes(ImageFormat.JPEG, 85));
+    f.writeSync(surf.makeImageSnapshot().encodeToBytes(ImageFormat.JPEG, 85));
     out.push(f.uri);
   }
   return out;
@@ -110,7 +110,7 @@ async function run(report: Report): Promise<void> {
   // 2) Stateless encode ("Try again" after a restart) with one unreadable file in the middle → skipped = 1.
   const bad = new File(dir, 'broken.jpg');
   bad.create({ overwrite: true });
-  bad.write('not a jpeg');
+  bad.writeSync('not a jpeg');
   const withBad = [...frames.slice(0, 30), bad.uri, ...frames.slice(30, 60)];
   const out2 = new File(Paths.cache, 'selftest-encode.mp4');
   t = performance.now();
@@ -144,7 +144,7 @@ async function run(report: Report): Promise<void> {
     surf.flush();
     const big = new File(Paths.cache, 'selftest-12mp.jpg');
     big.create({ overwrite: true });
-    big.write(surf.makeImageSnapshot().encodeToBytes(ImageFormat.JPEG, 90));
+    big.writeSync(surf.makeImageSnapshot().encodeToBytes(ImageFormat.JPEG, 90));
     const a = performance.now();
     const src = await loadImageForLineArt(big.uri);
     report.prepareImage = {
@@ -169,7 +169,7 @@ async function run(report: Report): Promise<void> {
       const name = uri.split('/').pop()!;
       const f = new File(uri.replace(/\.jpg$/, invert ? '-inv.png' : '-lines.png'));
       f.create({ overwrite: true });
-      f.write(png);
+      f.writeSync(png);
       la.push(`${name} inv=${invert} preview ${prev.width()}x${prev.height()} ${Math.round(b - a)}ms full ${full.width()}x${full.height()} ${Math.round(c - b)}ms`);
     }
   }
@@ -208,7 +208,7 @@ async function runLong(report: Report, n: number): Promise<void> {
   native.start(dir.uri);
   for (let i = 0; i < n; i++) {
     const f = new File(dir, frameFileName(i));
-    new File(src[i % src.length]!).copy(f);
+    new File(src[i % src.length]!).copySync(f);
     native.addFrame(f.uri);
   }
   report.frames = n;
@@ -255,12 +255,16 @@ async function runBig(report: Report): Promise<void> {
       }
       if (uri === c) break;
     }
-    if (!uri) {
-      out[name] = 'missing';
+    // expo-file-system can't see adb-pushed files in the external dir: let the native decoder try the last path.
+    uri ??= candidates[candidates.length - 1]!;
+    const a = performance.now();
+    let src: Awaited<ReturnType<typeof loadImageForLineArt>>;
+    try {
+      src = await loadImageForLineArt(uri);
+    } catch (err) {
+      out[name] = `missing (${String(err).slice(0, 80)})`;
       continue;
     }
-    const a = performance.now();
-    const src = await loadImageForLineArt(uri);
     const b = performance.now();
     const prev = makeLineArt(src.image, { detail: DETAIL_DEFAULT, maxLongSide: PREVIEW_LONG_SIDE });
     const c = performance.now();
@@ -368,7 +372,7 @@ function writeReport(r: Report, name = '2d-selftest.json') {
   try {
     const f = new File(Paths.cache, name);
     f.create({ overwrite: true });
-    f.write(JSON.stringify(r, null, 1));
+    f.writeSync(JSON.stringify(r, null, 1));
   } catch {
     // report stays on screen
   }
