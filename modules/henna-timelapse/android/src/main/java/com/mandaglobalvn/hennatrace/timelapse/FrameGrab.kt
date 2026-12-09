@@ -15,6 +15,7 @@ import android.view.PixelCopy
 import android.view.SurfaceView
 import android.view.View
 import android.view.ViewGroup
+import androidx.camera.view.PreviewView
 import java.io.File
 import java.io.FileOutputStream
 import kotlin.math.max
@@ -86,8 +87,7 @@ object FrameGrab {
             }
           }, handler)
         } else {
-          val full = preview.javaClass.getMethod("getBitmap").invoke(preview) as Bitmap?
-            ?: throw IllegalStateException("Camera preview not ready")
+          val full = preview.bitmap ?: throw IllegalStateException("Camera preview not ready")
           handler.post {
             try {
               val dst = Bitmap.createBitmap(dw, dh, Bitmap.Config.ARGB_8888)
@@ -152,10 +152,13 @@ object FrameGrab {
     return overlayBitmap
   }
 
-  /** The camera's androidx.camera.view.PreviewView (one on screen while the Trace camera runs). */
-  private fun findPreviewView(v: View): ViewGroup? {
+  /**
+   * The camera's PreviewView (one on screen while the Trace camera runs). By type, not class name: release builds
+   * are minified and R8 renames the class (the first A13 run fell back to the slow path because of that).
+   */
+  private fun findPreviewView(v: View): PreviewView? {
+    if (v is PreviewView) return if (v.isShown) v else null
     if (v is ViewGroup) {
-      if (v.javaClass.name == "androidx.camera.view.PreviewView" && v.isShown) return v
       for (i in 0 until v.childCount) findPreviewView(v.getChildAt(i))?.let { return it }
     }
     return null

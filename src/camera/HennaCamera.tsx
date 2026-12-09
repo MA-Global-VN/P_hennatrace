@@ -247,8 +247,9 @@ export function HennaCamera({ active, torch, zoom, keepAwake = true, onStatus, o
               height: r.height,
               timing: { method: r.method, totalMs: Math.round(performance.now() - t0), grabMs: r.grabMs, encodeMs: r.encodeMs },
             };
-          } catch {
+          } catch (e) {
             // Preview not found / PixelCopy refused on this phone: the JS path below for the rest of this screen.
+            console.warn('[camera] native frame grab failed, using the slower JS path:', e);
             nativeFramesFailed.current = true;
           }
         }
