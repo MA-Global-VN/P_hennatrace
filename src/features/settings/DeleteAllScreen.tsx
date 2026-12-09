@@ -4,7 +4,7 @@
  * Onboarding (settings are gone too, so the app starts as on a new phone).
  */
 import { useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -18,6 +18,7 @@ import { useTheme } from '@/theme';
 import { Button, Icon, Note, TextField, Txt, showToast, type IconName } from '@/ui';
 
 import { AppBar, COLUMN_MAX, Page } from './AppBar';
+import { useAndroidKeyboardRoom } from './keyboardRoom';
 
 const ITEMS: [IconName, 'results' | 'designs' | 'favorites' | 'settings'][] = [
   ['image', 'results'],
@@ -29,6 +30,8 @@ const ITEMS: [IconName, 'results' | 'designs' | 'favorites' | 'settings'][] = [
 export function DeleteAllScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const kbRoom = useAndroidKeyboardRoom(scroll);
   const { colors, space } = useTheme();
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
@@ -55,7 +58,7 @@ export function DeleteAllScreen() {
     <Page>
       <AppBar title={t('settings:s19.title')} onLeft={() => router.back()} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 16, gap: space[4] }]}>
+        <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.body, { paddingBottom: kbRoom + insets.bottom + 16, gap: space[4] }]}>
           <View style={[styles.disc, { backgroundColor: colors.paperSunken }]}>
             <Icon name="trash" size={30} color={colors.dangerText} />
           </View>

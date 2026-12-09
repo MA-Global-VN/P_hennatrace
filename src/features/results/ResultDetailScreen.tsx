@@ -6,7 +6,7 @@
  */
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { useCallback, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -19,7 +19,7 @@ import { appDeps, useResults, useUserDesigns } from '@/services/app';
 import { expoFileStore } from '@/services/native/expoFiles';
 import { deleteResult, markSavedToPhotos } from '@/services/results';
 import { shareFile } from '@/share/native';
-import { useTheme } from '@/theme';
+import { font, useTheme } from '@/theme';
 import { ConfirmDialog, EmptyState, Icon, IconButton, Txt, showToast, type IconName } from '@/ui';
 
 import { AppBar, COLUMN_MAX, Page } from '../settings/AppBar';
@@ -38,10 +38,15 @@ export function ResultDetailScreen({ id }: { id: number | null }) {
   const insets = useSafeAreaInsets();
   const { colors, space } = useTheme();
   const width = Math.min(winW, COLUMN_MAX);
-  const mediaH = Math.round(Math.min(width * 0.9, winH * 0.48));
+  const mediaH = Math.round(Math.min(width * 0.75, winH * 0.42)); // mockup: 270 dp on a 360 dp phone
 
   const startIndex = Math.max(0, list.findIndex((r) => r.id === id));
-  const [index, setIndex] = useState(startIndex);
+  // The result on screen, by id: an Edit that changes its date re-sorts the list, the page must follow it.
+  const [shownId, setShownId] = useState(id);
+  const at = list.findIndex((r) => r.id === shownId);
+  const [lastIndex, setLastIndex] = useState(startIndex);
+  const index = at >= 0 ? at : Math.min(lastIndex, Math.max(0, list.length - 1));
+  if (index !== lastIndex) setLastIndex(index);
   const [zoomed, setZoomed] = useState(false);
   const [editing, setEditing] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -54,15 +59,24 @@ export function ResultDetailScreen({ id }: { id: number | null }) {
   const [everFound, setEverFound] = useState(found);
   if (found && !everFound) setEverFound(true);
 
-  // A row deleted elsewhere (or the list shrank): the index stays inside the list.
-  const current: ResultRow | undefined = list[Math.min(index, list.length - 1)];
+  const current: ResultRow | undefined = list[index];
 
   const label: DesignLabel = useMemo(
     () => designLabel(current?.designRef ?? null, { catalog: getPatternMeta, userName: (n) => designs.find((d) => d.id === n)?.name }),
     [current?.designRef, designs],
   );
 
-  const onPage = useCallback((e: { nativeEvent: { contentOffset: { x: number } } }) => setIndex(Math.round(e.nativeEvent.contentOffset.x / width)), [width]);
+  const onPage = useCallback(
+    (e: { nativeEvent: { contentOffset: { x: number } } }) => {
+      const r = list[Math.round(e.nativeEvent.contentOffset.x / width)];
+      if (r) setShownId(r.id);
+    },
+    [list, width],
+  );
+  // Keep the pager on the shown result when the list re-sorts under it.
+  useEffect(() => {
+    if (at >= 0) pager.current?.scrollToIndex({ index: at, animated: false });
+  }, [at]);
 
   if (!current || (!everFound && !gone)) {
     return (
@@ -286,10 +300,10 @@ function Meta({ r }: { r: ResultRow }) {
     <View style={{ gap: 12 }}>
       {rows.map(([k, v, plain]) => (
         <View key={k} style={stacked ? styles.metaStacked : styles.metaRow} accessible accessibilityLabel={`${k}: ${v}`}>
-          <Txt color="inkMuted" style={stacked ? undefined : styles.dt}>
+          <Txt color="inkMuted" style={[META_FONT, stacked ? undefined : styles.dt]}>
             {k}
           </Txt>
-          <Txt variant={plain ? 'body' : 'label'} style={styles.dd}>
+          <Txt variant="label" style={[plain ? META_FONT : undefined, styles.dd]}>
             {v}
           </Txt>
         </View>
@@ -320,6 +334,9 @@ function Action({ icon, label, onPress, dim, danger, testID }: { icon: IconName;
     </Pressable>
   );
 }
+
+/** Mockup `ht-meta`: 15/20, labels ink-muted, values semibold (the note regular). */
+const META_FONT = font(400, 15, 20);
 
 const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center', gap: 8 },

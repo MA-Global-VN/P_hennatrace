@@ -7,7 +7,7 @@
  */
 import { Image } from 'expo-image';
 import { useRouter, type Href } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -21,6 +21,7 @@ import { Button, IconButton, ListGroup, ListRow, Note, Segmented, TextField, Txt
 
 import { openAppSettings } from '../results/photosNative';
 import { AppBar, COLUMN_MAX, Page } from '../settings/AppBar';
+import { useAndroidKeyboardRoom } from '../settings/keyboardRoom';
 import { fitRect, initialCrop, RATIOS, toImagePixels, type Ratio, type Rect } from './crop';
 import { cameraRefused, chooseFromPhotos, cropTo, pendingPhoto, rotate90, takePhoto, type PickOutcome, type Picked } from './imageOps';
 import { BigChoice, CropFrame, DetailSlider, Stepper } from './ImportParts';
@@ -31,6 +32,8 @@ type Problem = 'too_small' | 'unreadable' | null;
 export function ImportScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const kbRoom = useAndroidKeyboardRoom(scroll);
   const { width: winW, height: winH } = useWindowDimensions();
   const { colors, radius, space } = useTheme();
   const col = Math.min(winW, COLUMN_MAX) - 32;
@@ -188,7 +191,7 @@ export function ImportScreen() {
       <AppBar title={title} onLeft={() => router.back()} />
       <Stepper step={step} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 24, gap: space[3] }]}>
+        <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.body, { paddingBottom: kbRoom + insets.bottom + 24, gap: space[3] }]}>
           {step === 1 ? (
             <>
               <BigChoice icon="image" title={t('results:s07.chooseTitle')} body={t('results:s07.chooseBody')} onPress={() => void run(chooseFromPhotos)} testID="choose-photos" />

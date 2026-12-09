@@ -3,9 +3,15 @@
     "title": "Settings",
     "tracing": "Tracing",
     "defaultMode": "Default mode",
-    "mode": { "hand": "Hand", "paper": "Paper" },
+    "mode": {
+      "hand": "Hand",
+      "paper": "Paper"
+    },
     "drawingHand": "Drawing hand",
-    "hand": { "right": "Right", "left": "Left" },
+    "hand": {
+      "right": "Right",
+      "left": "Left"
+    },
     "lineColour": "Default line colour",
     "colour": {
       "auto": "Auto by mode",
@@ -23,7 +29,11 @@
     "designInPhotos": "Include design in photos",
     "designInTimelapse": "Include design in timelapse",
     "timelapseSpeed": "Timelapse speed",
-    "speed": { "500": "Every 0.5 s", "1000": "Every 1 s", "2000": "Every 2 s" },
+    "speed": {
+      "500": "Every 0.5 s",
+      "1000": "Every 1 s",
+      "2000": "Every 2 s"
+    },
     "autoSave": "Auto-save to Photos",
     "shutter": "Shutter sound",
     "data": "Your data",
@@ -76,7 +86,7 @@
     "notShared": "Sharing isn’t available on this phone",
     "replaceTitle": "Replace everything on this phone?",
     "replaceBody": "Your current results, designs, favorites and settings will be replaced by this backup from {{date}}.",
-    "replaceCounts": "It has {{results}} results and {{designs}} designs.",
+    "replaceCounts": "It has {{results}} and {{designs}}.",
     "replace": "Replace",
     "restored": "Backup restored",
     "passwordTitle": "Enter password",
@@ -91,7 +101,12 @@
       "newer_version": "This backup is from a newer version — update the app first",
       "corrupt": "This backup is damaged and can’t be opened",
       "failed": "Something went wrong — nothing was changed"
-    }
+    },
+    "resultsCount_one": "{{count}} result",
+    "resultsCount_other": "{{count}} results",
+    "designsCount_one": "{{count}} design",
+    "designsCount_other": "{{count}} designs",
+    "passwordLabel": "Password"
   },
   "s17": {
     "title": "Design credits & licences",

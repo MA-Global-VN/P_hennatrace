@@ -234,7 +234,7 @@ export function BackupScreen() {
         }}
       >
         <TextField
-          label={t('settings:s14.password')}
+          label={t('settings:s14.passwordLabel')}
           value={restorePw}
           onChangeText={setRestorePw}
           secureTextEntry
@@ -251,7 +251,7 @@ export function BackupScreen() {
         title={t('settings:s14.replaceTitle')}
         body={
           ask?.kind === 'replace'
-            ? `${t('settings:s14.replaceBody', { date: dayLabel(ask.opened.createdAt) })} ${t('settings:s14.replaceCounts', { results: ask.opened.counts.results, designs: ask.opened.counts.designs })}`
+            ? `${t('settings:s14.replaceBody', { date: dayLabel(ask.opened.createdAt) })} ${t('settings:s14.replaceCounts', { results: t('settings:s14.resultsCount', { count: ask.opened.counts.results }), designs: t('settings:s14.designsCount', { count: ask.opened.counts.designs }) })}`
             : undefined
         }
         confirmLabel={t('settings:s14.replace')}
