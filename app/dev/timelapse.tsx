@@ -130,6 +130,31 @@ async function run(report: Report): Promise<void> {
     report.cancel = { error: String(e), fileLeft: out3.exists };
   }
 
+  // 3b) prepareImage: a drawn 4000×3000 JPEG decoded reduced to ≤ 2048 (12 MP import path, no full-size bitmap).
+  {
+    const surf = Skia.Surface.Make(4000, 3000);
+    if (!surf) throw new Error('no raster surface');
+    const c = surf.getCanvas();
+    c.clear(Skia.Color('#E0AC85'));
+    const p = Skia.Paint();
+    p.setColor(Skia.Color('#5A280F'));
+    p.setStyle(1);
+    p.setStrokeWidth(12);
+    c.drawCircle(2000, 1500, 900, p);
+    surf.flush();
+    const big = new File(Paths.cache, 'selftest-12mp.jpg');
+    big.create({ overwrite: true });
+    big.write(surf.makeImageSnapshot().encodeToBytes(ImageFormat.JPEG, 90));
+    const a = performance.now();
+    const src = await loadImageForLineArt(big.uri);
+    report.prepareImage = {
+      source: `${src.sourceWidth}x${src.sourceHeight}`,
+      decoded: `${src.image.width()}x${src.image.height()}`,
+      ms: Math.round(performance.now() - a),
+    };
+    big.delete();
+  }
+
   // 4) Line art on drawn photos (preview + full size, both polarities).
   const la: string[] = [];
   for (const uri of makeTestPhotos()) {
