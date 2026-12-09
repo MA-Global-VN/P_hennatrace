@@ -7,13 +7,24 @@
  *   (any) ─discard→ idle     finishing ─cancel→ idle (frames + video dropped)
  */
 
-export type IntervalSeconds = 0.5 | 1 | 2;
-export const INTERVALS: IntervalSeconds[] = [0.5, 1, 2];
-export const DEFAULT_INTERVAL: IntervalSeconds = 1;
-export const MAX_RECORD_MS = 60 * 60 * 1000;
-export const OUTPUT_FPS = 30;
-export const OUTPUT_LONG_SIDE = 1280;
-export const MIN_FREE_BYTES = 300 * 1024 * 1024;
+import {
+  DEFAULT_INTERVAL_MS,
+  elapsedMs,
+  pauseClock,
+  resumeClock,
+  shouldAutoStop,
+  startClock,
+  TIMELAPSE_FPS,
+  VIDEO_LONG_EDGE,
+  type RecordingClock,
+  type TimelapseInterval,
+} from '@/domain/timelapsePlan';
+
+/**
+ * Numbers and the recording clock are lane 2C's rules (src/domain/timelapsePlan: intervals 0.5 / 1 / 2 s, 30 fps,
+ * long edge 1 280, 60 min, ≥ 300 MB, first frame after the first full interval, pauses don't count).
+ */
+export { TIMELAPSE_FPS, VIDEO_LONG_EDGE, type TimelapseInterval };
 
 export type TimelapseState = 'idle' | 'recording' | 'paused' | 'finishing' | 'failed' | 'done';
 export type PauseReason = 'user' | 'background';
@@ -38,7 +49,7 @@ export type RecorderDeps = {
   now(): number;
   /** Repeating timer; returns a cancel function. */
   every(ms: number, fn: () => void): () => void;
-  /** Writes one JPEG frame (long side ≤ OUTPUT_LONG_SIDE) at `path`. */
+  /** Writes one JPEG frame (long side ≤ VIDEO_LONG_EDGE) at `path`. */
   captureFrame(path: string): Promise<void>;
   /** Creates and returns an empty folder for this recording's frames. */
   makeSessionDir(): string;
@@ -60,42 +71,20 @@ export function frameFileName(index: number): string {
   return `f-${String(index).padStart(6, '0')}.jpg`;
 }
 
-/** Video length the user gets: 10 min at 1 s → 600 frames → 20 s at 30 fps (§3.8). */
-export function expectedVideoMs(recordMs: number, interval: IntervalSeconds, fps = OUTPUT_FPS): number {
-  const frames = Math.floor(recordMs / (interval * 1000));
-  return Math.round((frames * 1000) / fps);
-}
-
-export function hasRoomForTimelapse(freeBytes: number): boolean {
-  return Number.isFinite(freeBytes) && freeBytes >= MIN_FREE_BYTES;
-}
-
-/** "03:24" / "1:02:03" for the recording clock. */
-export function formatClock(ms: number): string {
-  const total = Math.max(0, Math.floor(ms / 1000));
-  const h = Math.floor(total / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  const s = total % 60;
-  const mm = String(m).padStart(2, '0');
-  const ss = String(s).padStart(2, '0');
-  return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
-}
-
 export class TimelapseRecorder {
   private deps: RecorderDeps;
-  private interval: IntervalSeconds;
+  private interval: TimelapseInterval;
   private snap: Snapshot = TimelapseRecorder.initial();
   private listeners = new Set<(s: Snapshot) => void>();
   private stopTimer: (() => void) | null = null;
-  private runningSince: number | null = null;
-  private accumulated = 0;
+  private clock: RecordingClock | null = null;
   private dir: string | null = null;
   private framePaths: string[] = [];
   private nextIndex = 0;
   private inflight: Promise<void> | null = null;
   private cancelled = false;
 
-  constructor(deps: RecorderDeps, interval: IntervalSeconds = DEFAULT_INTERVAL) {
+  constructor(deps: RecorderDeps, interval: TimelapseInterval = DEFAULT_INTERVAL_MS) {
     this.deps = deps;
     this.interval = interval;
   }
@@ -118,7 +107,7 @@ export class TimelapseRecorder {
     return this.framePaths;
   }
 
-  setInterval(interval: IntervalSeconds): void {
+  setInterval(interval: TimelapseInterval): void {
     this.interval = interval;
     if (this.snap.state === 'recording') {
       this.stopTicking();
@@ -132,28 +121,25 @@ export class TimelapseRecorder {
     this.deps.native.start(this.dir);
     this.framePaths = [];
     this.nextIndex = 0;
-    this.accumulated = 0;
     this.cancelled = false;
     this.snap = { ...TimelapseRecorder.initial(), state: 'recording' };
-    this.runningSince = this.deps.now();
+    this.clock = startClock(this.deps.now());
+    // First frame after the first full interval (domain framesFor).
     this.startTicking();
-    // First frame right away: the video starts at the empty hand, not one interval later.
-    void this.tick();
     this.emit();
   }
 
   pause(reason: PauseReason = 'user'): void {
     if (this.snap.state !== 'recording') return;
     this.stopTicking();
-    this.accumulated = this.elapsed();
-    this.runningSince = null;
+    if (this.clock) this.clock = pauseClock(this.clock, this.deps.now());
     this.snap = { ...this.snap, state: 'paused', pauseReason: reason };
     this.emit();
   }
 
   resume(): void {
     if (this.snap.state !== 'paused') return;
-    this.runningSince = this.deps.now();
+    if (this.clock) this.clock = resumeClock(this.clock, this.deps.now());
     this.snap = { ...this.snap, state: 'recording', pauseReason: null };
     this.startTicking();
     this.emit();
@@ -168,8 +154,7 @@ export class TimelapseRecorder {
   async stop(): Promise<Snapshot> {
     if (this.snap.state !== 'recording' && this.snap.state !== 'paused') return this.snapshot;
     this.stopTicking();
-    this.accumulated = this.elapsed();
-    this.runningSince = null;
+    if (this.clock) this.clock = pauseClock(this.clock, this.deps.now());
     // The frame being written right now belongs to the video.
     if (this.inflight) await this.inflight;
     return this.encode();
@@ -197,8 +182,7 @@ export class TimelapseRecorder {
     this.deps.native.reset();
     this.dir = null;
     this.framePaths = [];
-    this.runningSince = null;
-    this.accumulated = 0;
+    this.clock = null;
     const keep = this.snap.state === 'done' ? this.snap.result : null;
     this.snap = { ...TimelapseRecorder.initial(), result: keep };
     this.emit();
@@ -223,8 +207,8 @@ export class TimelapseRecorder {
     try {
       // On retry the native session may be gone (app restarted) — encode the files we kept.
       const result = isRetry
-        ? await this.deps.native.encode([...this.framePaths], out, OUTPUT_FPS, OUTPUT_LONG_SIDE)
-        : await this.deps.native.finish(out, OUTPUT_FPS, OUTPUT_LONG_SIDE);
+        ? await this.deps.native.encode([...this.framePaths], out, TIMELAPSE_FPS, VIDEO_LONG_EDGE)
+        : await this.deps.native.finish(out, TIMELAPSE_FPS, VIDEO_LONG_EDGE);
       if (this.cancelled) return this.snapshot;
       // Success: temporary frames go now (§3.8).
       if (this.dir) this.deps.deleteDir(this.dir);
@@ -242,11 +226,11 @@ export class TimelapseRecorder {
   }
 
   private elapsed(): number {
-    return this.accumulated + (this.runningSince != null ? this.deps.now() - this.runningSince : 0);
+    return this.clock ? elapsedMs(this.clock, this.deps.now()) : 0;
   }
 
   private startTicking(): void {
-    this.stopTimer = this.deps.every(this.interval * 1000, () => void this.tick());
+    this.stopTimer = this.deps.every(this.interval, () => void this.tick());
   }
 
   private stopTicking(): void {
@@ -256,18 +240,20 @@ export class TimelapseRecorder {
 
   private async tick(): Promise<void> {
     if (this.snap.state !== 'recording' || !this.dir) return;
-    if (this.elapsed() >= MAX_RECORD_MS) {
+    // The tick that reaches 60:00 still takes its frame (10 min at 1 s = 600 frames, domain framesFor), then stops.
+    const atLimit = this.clock != null && shouldAutoStop(this.clock, this.deps.now());
+    // A slow capture (big snapshot on a weak phone) skips this tick instead of piling up.
+    if (!this.inflight) {
+      this.inflight = this.capture(this.dir);
+      try {
+        await this.inflight;
+      } finally {
+        this.inflight = null;
+      }
+    }
+    if (atLimit && this.snap.state === 'recording') {
       this.snap = { ...this.snap, limitReached: true };
       await this.stop();
-      return;
-    }
-    // A slow capture (big snapshot on a weak phone) skips this tick instead of piling up.
-    if (this.inflight) return;
-    this.inflight = this.capture(this.dir);
-    try {
-      await this.inflight;
-    } finally {
-      this.inflight = null;
     }
   }
 

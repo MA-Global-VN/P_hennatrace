@@ -4,15 +4,9 @@ import { AppState } from 'react-native';
 
 import { HennaTimelapse } from '../../modules/henna-timelapse';
 
-import {
-  DEFAULT_INTERVAL,
-  hasRoomForTimelapse,
-  OUTPUT_LONG_SIDE,
-  TimelapseRecorder,
-  type IntervalSeconds,
-  type RecorderDeps,
-  type Snapshot,
-} from './recorder';
+import { canStartRecording, DEFAULT_INTERVAL_MS, type TimelapseInterval } from '@/domain/timelapsePlan';
+
+import { TimelapseRecorder, VIDEO_LONG_EDGE, type RecorderDeps, type Snapshot } from './recorder';
 
 /** Frames of each recording live in cache/timelapse/<session>/ until the video is made or dropped. */
 const FRAMES_ROOT = 'timelapse-frames';
@@ -47,11 +41,11 @@ export function cleanupOrphanFrames(keep?: string): number {
 
 /** ≥ 300 MB free before recording (§3.8). */
 export function canStartTimelapse(): boolean {
-  return hasRoomForTimelapse(Paths.availableDiskSpace);
+  return canStartRecording(Paths.availableDiskSpace);
 }
 
 export type TimelapseDeps = {
-  /** Writes one frame JPEG at `path` (HennaCamera.takeFrame with OUTPUT_LONG_SIDE + optional overlay). */
+  /** Writes one frame JPEG at `path` (HennaCamera.takeFrame with VIDEO_LONG_EDGE + optional overlay). */
   captureFrame: (path: string) => Promise<void>;
   /** Folder for finished videos (default cache/timelapse-out — S-09 moves the file when saved). */
   outputDir?: () => string;
@@ -121,7 +115,7 @@ function makeDeps(capture: DepsHolder): RecorderDeps | null {
  * The recorder for one Trace screen. `available` is false when the native module is missing (old dev build).
  * Pauses itself when the app goes to the background; the screen shows "Recording paused" + Resume.
  */
-export function useTimelapse(deps: TimelapseDeps, interval: IntervalSeconds = DEFAULT_INTERVAL) {
+export function useTimelapse(deps: TimelapseDeps, interval: TimelapseInterval = DEFAULT_INTERVAL_MS) {
   // Mutable holder (not a ref: the recorder is built during the first render) — latest callbacks, set after render.
   const [holder] = useState(() => new DepsHolder(deps));
   useEffect(() => {
@@ -157,5 +151,5 @@ export function useTimelapse(deps: TimelapseDeps, interval: IntervalSeconds = DE
     recorder?.setInterval(interval);
   }, [recorder, interval]);
 
-  return { available: recorder != null, recorder, snapshot: snap, longSide: OUTPUT_LONG_SIDE };
+  return { available: recorder != null, recorder, snapshot: snap, longSide: VIDEO_LONG_EDGE };
 }

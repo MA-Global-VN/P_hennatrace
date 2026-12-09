@@ -19,22 +19,28 @@ import { HennaCamera, type CameraCapabilities, type CameraStatus, type HennaCame
 import { useCameraAccess } from '@/camera/useCameraAccess';
 import { nextZoomPreset } from '@/camera/zoom';
 import { loadImage, makeLineArt } from '@/lineart/lineart';
-import { makeTestPhotos } from '@/lineart/testPhotos';
 import { DETAIL_DEFAULT, LINEART_MAX_LONG_SIDE, PREVIEW_LONG_SIDE } from '@/lineart/params';
 import { DesignOverlay, type DesignSource } from '@/overlay/DesignOverlay';
-import { fitTransform, snapRotation, type OverlayTransform, type Size } from '@/overlay/math';
-import { composeMockSvg, LINE_COLORS, MOCK_STEP_COUNT, MOCK_VIEWBOX, PREV_STEP_OPACITY, type LineColorName } from '@/overlay/mockDesign';
+import { fitTransformW, snapRotationW, type OverlayTransform, type Size } from '@/overlay/math';
+import { DEV_PATTERN_ID, devPatternArtSize, devPatternSteps, makeTestPhotos } from '@/lineart/testPhotos';
+import { composeSvg } from '@/catalog';
+import { LINE_COLORS, LINE_COLOR_ORDER } from '@/domain/overlay';
+import { formatRecordingClock } from '@/domain/timelapsePlan';
 import { useOverlayGestures } from '@/overlay/useOverlayGestures';
 import { HennaTimelapse } from '../../modules/henna-timelapse';
 import { canStartTimelapse, cleanupOrphanFrames, useTimelapse } from '@/timelapse/useTimelapse';
-import { formatClock, OUTPUT_LONG_SIDE, type IntervalSeconds } from '@/timelapse/recorder';
+import { VIDEO_LONG_EDGE, type TimelapseInterval } from '@/timelapse/recorder';
 
 /**
  * Lane 2D dev bench (`__DEV__` only, raw UI): camera + overlay + gestures, photo, timelapse, line art.
  * Off in release unless built with EXPO_PUBLIC_DEV_BENCH=1. `hennatrace://dev/camera?auto=1` runs a self-test and logs one "[2D] auto …" line per step (logcat ReactNativeJS).
  */
 
-const COLOR_ORDER: LineColorName[] = ['white', 'black', 'henna', 'red'];
+const COLOR_ORDER = LINE_COLOR_ORDER;
+/** Earlier steps at 50 % of the chosen opacity (domain visibleLayers). */
+const PREV_STEP_OPACITY = 0.5;
+const DESIGN = devPatternArtSize();
+const STEP_COUNT = devPatternSteps();
 const TAG = '[2D]';
 
 function log(...a: unknown[]) {
@@ -64,7 +70,7 @@ function Bench() {
   const [lockedUi, setLockedUi] = useState(false);
   const [burnPhoto, setBurnPhoto] = useState(false);
   const [burnFrames, setBurnFrames] = useState(false);
-  const [interval, setIntervalS] = useState<IntervalSeconds>(1);
+  const [interval, setIntervalS] = useState<TimelapseInterval>(1000);
   const [note, setNote] = useState('');
   const [fps, setFps] = useState(0);
   const [animating, setAnimating] = useState(false);
@@ -74,40 +80,37 @@ function Bench() {
 
   const lineColor = LINE_COLORS[COLOR_ORDER[colorIdx]!];
   const design = useMemo<Size>(
-    () => (designFromLineArt && lineArt ? { width: lineArt.width(), height: lineArt.height() } : MOCK_VIEWBOX),
+    () => (designFromLineArt && lineArt ? { width: lineArt.width(), height: lineArt.height() } : DESIGN),
     [designFromLineArt, lineArt],
   );
   const source = useMemo<DesignSource>(
     () =>
       designFromLineArt && lineArt
         ? { kind: 'image', image: lineArt, tint: lineColor }
-        : { kind: 'svg', svg: composeMockSvg(step, { color: lineColor, prevOpacity: PREV_STEP_OPACITY }) },
+        : { kind: 'svg', svg: composeSvg(DEV_PATTERN_ID, step === 'all' ? STEP_COUNT : step, { color: lineColor, prevOpacity: step === 'all' ? 1 : PREV_STEP_OPACITY }) },
     [designFromLineArt, lineArt, step, lineColor],
   );
 
   const view = useSharedValue<Size>({ width: 360, height: 640 });
-  const designSV = useSharedValue<Size>(MOCK_VIEWBOX);
-  const transform = useSharedValue<OverlayTransform>(fitTransform({ width: 360, height: 640 }, MOCK_VIEWBOX));
+    const transform = useSharedValue<OverlayTransform>(fitTransformW({ width: 360, height: 640 }, false));
   const locked = useSharedValue(false);
   const wobble = useSharedValue(0);
   const animSV = useSharedValue(false);
 
   useEffect(() => {
-    designSV.set(design);
-    transform.set(fitTransform(view.get(), design, transform.get().flipH));
-  }, [design, designSV, transform, view]);
+    transform.set(fitTransformW(view.get(), transform.get().flipH));
+  }, [design, transform, view]);
 
   const onViewSize = useCallback(
     (s: Size) => {
       view.set(s);
-      transform.set(fitTransform(s, designSV.get(), transform.get().flipH));
+      transform.set(fitTransformW(s, transform.get().flipH));
     },
-    [view, transform, designSV],
+    [view, transform],
   );
 
   const { gesture, displayRotation } = useOverlayGestures({
     transform,
-    design: designSV,
     view,
     locked,
     onTap: (x, y) => {
@@ -161,8 +164,8 @@ function Bench() {
     if (!animSV.get()) return;
     const w = wobble.get();
     const v = view.get();
-    const fit = fitTransform(v, designSV.get());
-    transform.set({ ...fit, scale: fit.scale * (0.8 + 0.6 * w), rotation: -30 + 60 * w, x: fit.x + 40 * (w - 0.5) });
+    const fit = fitTransformW(v, false);
+    transform.set({ ...fit, scale: 0.8 + 0.6 * w, rotation: -30 + 60 * w, x: fit.x + 40 * (w - 0.5) });
   });
 
   const burnIn = useCallback(
@@ -170,7 +173,7 @@ function Bench() {
       source,
       design,
       transform: transform.get(),
-      rotation: snapRotation(transform.get().rotation).rotation,
+      rotation: snapRotationW(transform.get().rotation).rotation,
       opacity,
     }),
     [source, design, transform, opacity],
@@ -183,7 +186,7 @@ function Bench() {
         const c = camera.current;
         if (!c) throw new Error('no camera');
         const t0 = performance.now();
-        await c.takeFrame({ path, longSide: OUTPUT_LONG_SIDE, overlay: burnFrames ? burnIn() : undefined });
+        await c.takeFrame({ path, longSide: VIDEO_LONG_EDGE, overlay: burnFrames ? burnIn() : undefined });
         frameMs.current.push(performance.now() - t0);
       },
     },
@@ -287,7 +290,7 @@ function Bench() {
     for (let i = 0; i < 20; i++) {
       const f = new File(dir, `real-${i}.jpg`);
       const t0 = performance.now();
-      await c.takeFrame({ path: f.uri, longSide: OUTPUT_LONG_SIDE });
+      await c.takeFrame({ path: f.uri, longSide: VIDEO_LONG_EDGE });
       frameMs.current.push(performance.now() - t0);
       real.push(f.uri);
       await new Promise((r) => setTimeout(r, 500));
@@ -310,7 +313,7 @@ function Bench() {
     const out = new File(Paths.cache, 'tl600.mp4');
     const t1 = performance.now();
     try {
-      const r = await native.encode(paths, out.uri, 30, OUTPUT_LONG_SIDE);
+      const r = await native.encode(paths, out.uri, 30, VIDEO_LONG_EDGE);
       log('auto2 encode 600 frames', `${Math.round(performance.now() - t1)}ms`, JSON.stringify(r), `${Math.round((out.size ?? 0) / 1024)}KB`);
     } catch (e) {
       log('auto2 encode failed', String(e));
@@ -338,8 +341,8 @@ function Bench() {
       setBurnPhoto(true);
       const p2 = await camera.current!.takePhoto({ overlay: burnIn() });
       log('auto photo burn', `${p2.width}x${p2.height} ${p2.path}`);
-      // Timelapse: 6 s at 0.5 s → 13 frames
-      tl.recorder!.setInterval(0.5);
+      // Timelapse: 6 s at 0.5 s → 12 frames
+      tl.recorder!.setInterval(500);
       tl.recorder!.start();
       await new Promise((r) => setTimeout(r, 6000));
       const t0 = Date.now();
@@ -398,6 +401,7 @@ function Bench() {
           <DesignOverlay
             source={source}
             design={design}
+            view={view}
             transform={transform}
             displayRotation={displayRotation}
             opacity={opacity}
@@ -414,7 +418,7 @@ function Bench() {
       ) : null}
       <View style={styles.hud} pointerEvents="none">
         <Text style={styles.hudTxt}>
-          {status} · {fps.toFixed(0)} fps · zoom {zoom}× · {rec ? `● ${formatClock(snap.elapsedMs)} ${snap.frames}f` : snap.state}
+          {status} · {fps.toFixed(0)} fps · zoom {zoom}× · {rec ? `● ${formatRecordingClock(snap.elapsedMs)} ${snap.frames}f` : snap.state}
           {snap.state === 'finishing' ? ` ${Math.round(snap.progress * 100)}%` : ''}
           {snap.pauseReason === 'background' ? ' · Recording paused' : ''}
         </Text>
@@ -434,13 +438,13 @@ function Bench() {
         <Btn label="Flip" onPress={() => transform.set({ ...transform.get(), flipH: !transform.get().flipH })} />
         <Btn label={grid ? 'Grid on' : 'Grid'} onPress={() => setGrid(!grid)} />
         <Btn label={`Color ${COLOR_ORDER[colorIdx]}`} onPress={() => setColorIdx((colorIdx + 1) % COLOR_ORDER.length)} />
-        <Btn label={`Step ${step}`} onPress={() => setStep(step === 'all' ? 1 : step >= MOCK_STEP_COUNT ? 'all' : step + 1)} />
+        <Btn label={`Step ${step}`} onPress={() => setStep(step === 'all' ? 1 : step >= STEP_COUNT ? 'all' : step + 1)} />
         <Btn label={`Op ${Math.round(opacity * 100)}`} onPress={() => setOpacity(opacity >= 1 ? 0.1 : Math.min(1, opacity + 0.15))} />
         <Btn label={lockedUi ? 'Pinned' : 'Pin'} onPress={toggleLock} />
         <Btn label="Unlock AE/AF" onPress={() => void camera.current?.unlockAeAf().then(() => setNote('AE/AF unlocked'))} />
         <Btn label={burnPhoto ? 'Photo+design' : 'Photo plain'} onPress={() => setBurnPhoto(!burnPhoto)} />
         <Btn label="Shoot" onPress={() => void takePhoto()} />
-        <Btn label={`Every ${interval}s`} onPress={() => setIntervalS(interval === 0.5 ? 1 : interval === 1 ? 2 : 0.5)} />
+        <Btn label={`Every ${interval / 1000}s`} onPress={() => setIntervalS(interval === 500 ? 1000 : interval === 1000 ? 2000 : 500)} />
         <Btn label={burnFrames ? 'TL+design' : 'TL plain'} onPress={() => setBurnFrames(!burnFrames)} />
         {snap.state === 'idle' || snap.state === 'done' ? (
           <Btn

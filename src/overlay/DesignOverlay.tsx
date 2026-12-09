@@ -3,8 +3,21 @@ import { useMemo } from 'react';
 import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { useDerivedValue, type SharedValue } from 'react-native-reanimated';
 
-import { gridPathData } from './grid';
-import { GRID_OPACITY, overlayMatrix, type Affine, type OverlayTransform, type Size } from './math';
+import { GRID, gridLines } from '@/domain/overlay';
+
+import { overlayMatrix, pixelsPerUnit, type Affine, type OverlayTransform, type Size } from './math';
+
+/** Grid as two SVG paths (fine lines, centre axes) in design units. */
+export function gridPathData(design: Size): { fine: string; axes: string } {
+  let fine = '';
+  let axes = '';
+  for (const l of gridLines(design)) {
+    const seg = `M${l.x1} ${l.y1}L${l.x2} ${l.y2}`;
+    if (l.axis) axes += seg;
+    else fine += seg;
+  }
+  return { fine, axes };
+}
 
 /** Skia 3×3 row-major from our affine. */
 export function toSkMatrixValues(m: Affine): number[] {
@@ -48,6 +61,8 @@ export type DesignOverlayProps = {
   source: DesignSource;
   /** Design box: SVG viewBox size, or the imported image's pixel size. */
   design: Size;
+  /** Size (dp) of the area the overlay covers — the camera view. */
+  view: SharedValue<Size>;
   transform: SharedValue<OverlayTransform>;
   /** Snapped rotation from useOverlayGestures (degrees). */
   displayRotation: SharedValue<number>;
@@ -63,7 +78,7 @@ export type DesignOverlayProps = {
  * Full-screen Skia canvas that draws the design over the camera (§3.4). Touch-transparent: put it inside the
  * GestureDetector of useOverlayGestures together with the camera view.
  */
-export function DesignOverlay({ source, design, transform, displayRotation, opacity, showGrid, lineColor, style }: DesignOverlayProps) {
+export function DesignOverlay({ source, design, view, transform, displayRotation, opacity, showGrid, lineColor, style }: DesignOverlayProps) {
   const picture = useMemo(() => recordDesignPicture(source, design), [source, design]);
   const grid = useMemo(() => {
     const p = gridPathData(design);
@@ -77,17 +92,17 @@ export function DesignOverlay({ source, design, transform, displayRotation, opac
   }, [opacity]);
 
   const matrix = useDerivedValue(() => {
-    return Skia.Matrix(toSkMatrixValues(overlayMatrix(transform.value, design, displayRotation.value)));
+    return Skia.Matrix(toSkMatrixValues(overlayMatrix(transform.get(), design, view.get(), displayRotation.get())));
   });
   // Grid lines stay ~1 dp whatever the zoom.
-  const gridStroke = useDerivedValue(() => 1 / Math.max(0.01, transform.value.scale));
-  const axisStroke = useDerivedValue(() => 2 / Math.max(0.01, transform.value.scale));
+  const gridStroke = useDerivedValue(() => 1 / Math.max(0.01, pixelsPerUnit(view.get(), design, transform.get().scale)));
+  const axisStroke = useDerivedValue(() => 2 / Math.max(0.01, pixelsPerUnit(view.get(), design, transform.get().scale)));
 
   return (
     <Canvas style={[StyleSheet.absoluteFill, style]} pointerEvents="none">
       <Group matrix={matrix}>
         {showGrid && grid.fine && grid.axes ? (
-          <Group opacity={GRID_OPACITY} color={lineColor} style="stroke">
+          <Group opacity={GRID.opacity} color={lineColor} style="stroke">
             <Path path={grid.fine} strokeWidth={gridStroke} />
             <Path path={grid.axes} strokeWidth={axisStroke} />
           </Group>

@@ -1,91 +1,65 @@
 /**
- * Pure overlay maths (product.md §3.4). Every function is a worklet so gestures run it on the UI thread.
+ * Overlay maths for the UI thread. The RULES live in `src/domain/overlay.ts` (lane 2C, single source): scale is
+ * relative to the fitted size (1 = 80 % of the view width), clamped 0.2–5; rotation snaps within 4°; the centre
+ * stays inside the view. Gesture callbacks run as worklets and cannot call those plain functions, so this file
+ * mirrors them as worklets built on the same constants — `__tests__/math.test.ts` checks each mirror against the
+ * domain function on many inputs, so the two can't drift apart.
  *
- * TODO(merge 2C): lane 2C writes the persisted overlay model in `src/domain/overlay`. These helpers are deliberately
- * small (transform maths only, no persistence) — the coordinator keeps one of the two when merging.
- *
- * Coordinates: `x, y` = centre of the design in view dp; `scale` = view dp per design unit (viewBox unit);
- * `rotation` in degrees, clockwise (screen y points down); `flipH` mirrors the design about its own vertical axis
- * before rotating.
+ * Extra here (drawing only, no product rule): pinch / twist keep the point under the fingers fixed, and the affine
+ * matrices that place the design on screen or in a captured photo.
  */
+import { FIT_WIDTH, MAX_SCALE, MIN_SCALE, SNAP_DEGREES, type OverlayTransform, type Size } from '@/domain/overlay';
 
-export type OverlayTransform = {
-  x: number;
-  y: number;
-  scale: number;
-  rotation: number;
-  flipH: boolean;
-};
+export type { OverlayTransform, Size };
 
-export type Size = { width: number; height: number };
-
-export const MIN_SCALE_FACTOR = 0.2;
-export const MAX_SCALE_FACTOR = 5;
-/** Default fit: 80 % of the view width (§3.4). */
-export const FIT_WIDTH_RATIO = 0.8;
-/** Snap to 0/90/180/270 when within this many degrees (§3.4). */
-export const SNAP_DEGREES = 4;
-/** Symmetry grid opacity (§3.4). */
-export const GRID_OPACITY = 0.35;
-
-/** Scale that fits the design to 80 % of the view width (and never taller than 80 % of the view height). */
-export function fitScale(view: Size, design: Size): number {
+/** = domain clampScale. */
+export function clampScaleW(s: number): number {
   'worklet';
-  if (design.width <= 0 || design.height <= 0) return 1;
-  const byWidth = (view.width * FIT_WIDTH_RATIO) / design.width;
-  const byHeight = (view.height * FIT_WIDTH_RATIO) / design.height;
-  return Math.min(byWidth, byHeight);
+  return Number.isFinite(s) ? Math.min(MAX_SCALE, Math.max(MIN_SCALE, s)) : 1;
 }
 
-/** Default transform when a design is opened for the first time: fitted, centred, upright. */
-export function fitTransform(view: Size, design: Size, flipH = false): OverlayTransform {
+/** = domain normalizeDegrees. */
+export function normalizeDegreesW(deg: number): number {
   'worklet';
-  return { x: view.width / 2, y: view.height / 2, scale: fitScale(view, design), rotation: 0, flipH };
-}
-
-/**
- * Product range 0.2–5.0 is relative to the fitted size, so a big viewBox and a small one zoom the same amount.
- * Returns the clamped absolute scale.
- */
-export function clampScale(scale: number, fit: number): number {
-  'worklet';
-  const min = fit * MIN_SCALE_FACTOR;
-  const max = fit * MAX_SCALE_FACTOR;
-  return Math.min(max, Math.max(min, scale));
-}
-
-/** Angle in [0, 360). */
-export function normalizeDegrees(deg: number): number {
-  'worklet';
+  if (!Number.isFinite(deg)) return 0;
   const r = deg % 360;
-  return r < 0 ? r + 360 : r;
+  const out = r < 0 ? r + 360 : r;
+  return Object.is(out, -0) || out === 360 ? 0 : out;
+}
+
+/** = domain snapRotation. */
+export function snapRotationW(deg: number): { rotation: number; snapped: boolean } {
+  'worklet';
+  const r = normalizeDegreesW(deg);
+  const nearest = Math.round(r / 90) * 90;
+  if (Math.abs(r - nearest) <= SNAP_DEGREES) return { rotation: normalizeDegreesW(nearest), snapped: true };
+  return { rotation: r, snapped: false };
+}
+
+/** = domain fitTransform (double-tap / first open). */
+export function fitTransformW(view: Size, flipH: boolean): OverlayTransform {
+  'worklet';
+  return { x: view.width / 2, y: view.height / 2, scale: 1, rotation: 0, flipH };
+}
+
+/** = domain clampCenter. */
+export function clampCenterW(t: OverlayTransform, view: Size): OverlayTransform {
+  'worklet';
+  const x = Number.isFinite(t.x) ? t.x : view.width / 2;
+  const y = Number.isFinite(t.y) ? t.y : view.height / 2;
+  return { ...t, x: Math.min(view.width, Math.max(0, x)), y: Math.min(view.height, Math.max(0, y)) };
+}
+
+/** One-finger drag by the per-event change (same result as domain applyGesture with the summed translation). */
+export function applyPan(t: OverlayTransform, dx: number, dy: number, view: Size): OverlayTransform {
+  'worklet';
+  return clampCenterW({ ...t, x: t.x + dx, y: t.y + dy }, view);
 }
 
 /**
- * Rotation shown to the user: snaps to the nearest right angle when within SNAP_DEGREES.
- * `snapped` tells the caller to fire the light haptic once on entering the snap.
- */
-export function snapRotation(deg: number, threshold?: number): { rotation: number; snapped: boolean } {
-  'worklet';
-  // No default parameter: the worklet plugin doesn't capture constants used in defaults on the UI thread.
-  const th = threshold ?? SNAP_DEGREES;
-  const n = normalizeDegrees(deg);
-  const nearest = Math.round(n / 90) * 90;
-  if (Math.abs(n - nearest) <= th) return { rotation: normalizeDegrees(nearest), snapped: true };
-  return { rotation: n, snapped: false };
-}
-
-/** One-finger drag. */
-export function applyPan(t: OverlayTransform, dx: number, dy: number): OverlayTransform {
-  'worklet';
-  return { ...t, x: t.x + dx, y: t.y + dy };
-}
-
-/**
- * Two-finger pinch + twist about the focal point (fingers stay on the same spot of the design).
- * `scaleChange` / `rotationChange` are the per-event deltas (ratio, radians) from gesture-handler.
- * Rotation is NOT snapped here — keep the raw angle and snap only for display (snapRotation), otherwise the design
- * sticks at 0° forever.
+ * Two-finger pinch + twist by the per-event deltas (ratio, radians) about the focal point, so the design stays
+ * under the fingers. Scale clamped like the domain (the centre only moves by the clamped ratio); rotation is kept
+ * raw — it snaps on release (domain endGesture) and for display (snapRotationW).
  */
 export function applyPinchRotate(
   t: OverlayTransform,
@@ -93,29 +67,31 @@ export function applyPinchRotate(
   rotationChangeRad: number,
   focalX: number,
   focalY: number,
-  fit: number,
+  view: Size,
 ): OverlayTransform {
   'worklet';
-  const scale = clampScale(t.scale * (Number.isFinite(scaleChange) && scaleChange > 0 ? scaleChange : 1), fit);
-  const k = scale / t.scale;
+  const ratio = Number.isFinite(scaleChange) && scaleChange > 0 ? scaleChange : 1;
+  const scale = clampScaleW(t.scale * ratio);
+  const k = t.scale > 0 ? scale / t.scale : 1;
   const a = Number.isFinite(rotationChangeRad) ? rotationChangeRad : 0;
   const cos = Math.cos(a);
   const sin = Math.sin(a);
   const dx = (t.x - focalX) * k;
   const dy = (t.y - focalY) * k;
-  return {
-    ...t,
-    scale,
-    rotation: t.rotation + (a * 180) / Math.PI,
-    x: focalX + dx * cos - dy * sin,
-    y: focalY + dx * sin + dy * cos,
-  };
+  return clampCenterW(
+    { ...t, scale, rotation: t.rotation + (a * 180) / Math.PI, x: focalX + dx * cos - dy * sin, y: focalY + dx * sin + dy * cos },
+    view,
+  );
 }
 
-/** 2D affine matrix [a, b, c, d, e, f]: x' = a·x + c·y + e, y' = b·x + d·y + f. */
-export type Affine = [number, number, number, number, number, number];
+/** View dp per design unit at `scale` (domain displaySize: fitted width = 80 % of the view width). */
+export function pixelsPerUnit(view: Size, design: Size, scale: number): number {
+  'worklet';
+  return design.width > 0 ? (view.width * FIT_WIDTH * scale) / design.width : scale;
+}
 
-export const IDENTITY: Affine = [1, 0, 0, 1, 0, 0];
+/** 2D affine [a, b, c, d, e, f]: x' = a·x + c·y + e, y' = b·x + d·y + f. */
+export type Affine = [number, number, number, number, number, number];
 
 export function multiply(m: Affine, n: Affine): Affine {
   'worklet';
@@ -135,23 +111,22 @@ export function applyAffine(m: Affine, x: number, y: number): { x: number; y: nu
 }
 
 /**
- * Design units → view dp. `rotationDeg` is passed separately so callers can use the snapped angle.
- * translate(x, y) · rotate(θ) · scale(±s, s) · translate(−w/2, −h/2)
+ * Design units → view dp: translate(x, y) · rotate(θ) · scale(±s, s) · translate(−w/2, −h/2).
+ * `rotationDeg` is passed separately so the caller can draw the snapped angle.
  */
-export function overlayMatrix(t: OverlayTransform, design: Size, rotationDeg = t.rotation): Affine {
+export function overlayMatrix(t: OverlayTransform, design: Size, view: Size, rotationDeg: number): Affine {
   'worklet';
+  const s = pixelsPerUnit(view, design, t.scale);
   const r = (rotationDeg * Math.PI) / 180;
   const cos = Math.cos(r);
   const sin = Math.sin(r);
-  const sx = t.flipH ? -t.scale : t.scale;
-  const sy = t.scale;
+  const sx = t.flipH ? -s : s;
   const ox = -design.width / 2;
   const oy = -design.height / 2;
-  // R · S
   const a = cos * sx;
   const b = sin * sx;
-  const c = -sin * sy;
-  const d = cos * sy;
+  const c = -sin * s;
+  const d = cos * s;
   return [a, b, c, d, a * ox + c * oy + t.x, b * ox + d * oy + t.y];
 }
 
@@ -161,25 +136,9 @@ export function overlayMatrix(t: OverlayTransform, design: Size, rotationDeg = t
  */
 export function viewToCoverImage(view: Size, image: Size): Affine {
   'worklet';
-  // preview scale (dp per image px)
   const ps = Math.max(view.width / image.width, view.height / image.height);
   const offX = (view.width - image.width * ps) / 2;
   const offY = (view.height - image.height * ps) / 2;
   const k = 1 / ps;
   return [k, 0, 0, k, -offX * k, -offY * k];
-}
-
-/** True when the transform still keeps part of the design on screen (used to recover a design flung off-screen). */
-export function isOnScreen(t: OverlayTransform, design: Size, view: Size): boolean {
-  'worklet';
-  const half = (Math.max(design.width, design.height) * t.scale) / 2;
-  return t.x + half > 0 && t.x - half < view.width && t.y + half > 0 && t.y - half < view.height;
-}
-
-/** Stored transforms are in dp of the view they were made on; re-centre proportionally when the view size changes. */
-export function rescaleForView(t: OverlayTransform, from: Size, to: Size): OverlayTransform {
-  'worklet';
-  if (from.width <= 0 || from.height <= 0) return t;
-  const k = to.width / from.width;
-  return { ...t, x: t.x * k, y: (t.y / from.height) * to.height, scale: t.scale * k };
 }

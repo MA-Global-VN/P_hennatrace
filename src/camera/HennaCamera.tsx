@@ -20,7 +20,7 @@ import { fitLongSide, jpegQuality100, PHOTO_JPEG_QUALITY, PHOTO_MAX_LONG_SIDE } 
 import { neutralZoomFor, zoomPresets, type ZoomPreset } from './zoom';
 
 /** Overlay to burn into a captured image: everything but the output size / mapping (HennaCamera computes those). */
-export type OverlayBurnIn = Omit<OverlayRenderInput, 'out' | 'viewToOut'>;
+export type OverlayBurnIn = Omit<OverlayRenderInput, 'out' | 'viewToOut' | 'view'>;
 
 /** 'unavailable' = no back camera (iOS Simulator, some tablets / Chromebooks) → S-05 "Camera is off" + Lightbox. */
 export type CameraStatus = 'starting' | 'running' | 'busy' | 'error' | 'unavailable';
@@ -81,9 +81,9 @@ function cameraCacheDir(): Directory {
 }
 
 
-async function burnIn(img: Image, size: Size, overlay: OverlayBurnIn | undefined, viewToOut: Affine): Promise<Image> {
+async function burnIn(img: Image, size: Size, overlay: OverlayBurnIn | undefined, view: Size, viewToOut: Affine): Promise<Image> {
   if (!overlay) return img;
-  const rgba = renderOverlayRGBA({ ...overlay, out: size, viewToOut });
+  const rgba = renderOverlayRGBA({ ...overlay, view, out: size, viewToOut });
   if (!rgba) return img;
   const ov = await Images.loadFromRawPixelDataAsync({ ...rgba, pixelFormat: 'RGBA' });
   return img.renderIntoAsync(ov, 0, 0, size.width, size.height);
@@ -169,7 +169,7 @@ export function HennaCamera({ active, torch, zoom, keepAwake = true, onStatus, o
         photo.dispose();
         const size = fitLongSide(img.width, img.height, PHOTO_MAX_LONG_SIDE);
         if (size.width !== img.width || size.height !== img.height) img = await img.resizeAsync(size.width, size.height);
-        img = await burnIn(img, size, opts.overlay, viewToCoverImage(viewSize.current, size));
+        img = await burnIn(img, size, opts.overlay, viewSize.current, viewToCoverImage(viewSize.current, size));
         const dir = cameraCacheDir();
         const path = `${plainPath(dir.uri).replace(/\/$/, '')}/photo-${Date.now()}.jpg`;
         await img.saveToFileAsync(path, 'jpg', jpegQuality100(PHOTO_JPEG_QUALITY));
@@ -198,7 +198,7 @@ export function HennaCamera({ active, torch, zoom, keepAwake = true, onStatus, o
         } else {
           viewToOut = viewToCoverImage(viewSize.current, size);
         }
-        img = await burnIn(img, size, overlay, viewToOut);
+        img = await burnIn(img, size, overlay, viewSize.current, viewToOut);
         await img.saveToFileAsync(target, 'jpg', 85);
         return { uri: `file://${target}`, path: target, width: size.width, height: size.height };
       },

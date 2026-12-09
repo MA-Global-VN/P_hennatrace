@@ -7,11 +7,10 @@ import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { loadImage, makeLineArt } from '@/lineart/lineart';
 import { DETAIL_DEFAULT, LINEART_MAX_LONG_SIDE, PREVIEW_LONG_SIDE } from '@/lineart/params';
-import { makeTestPhotos } from '@/lineart/testPhotos';
-import { composeMockSvg, MOCK_VIEWBOX } from '@/overlay/mockDesign';
+import { devPatternArtSize, devPatternSvg, makeTestPhotos } from '@/lineart/testPhotos';
 import { renderOverlayRGBA } from '@/overlay/renderOverlay';
-import { fitTransform } from '@/overlay/math';
-import { OUTPUT_FPS, OUTPUT_LONG_SIDE } from '@/timelapse/recorder';
+import { fitTransformW } from '@/overlay/math';
+import { TIMELAPSE_FPS, VIDEO_LONG_EDGE } from '@/timelapse/recorder';
 
 import { HennaTimelapse } from '../../modules/henna-timelapse';
 
@@ -34,7 +33,8 @@ function log(...a: unknown[]) {
 function drawFrames(dir: Directory, n: number): string[] {
   const w = 720;
   const h = 1280;
-  const svg = Skia.SVG.MakeFromString(composeMockSvg('all', { color: '#7A3B12' }));
+  const art = devPatternArtSize();
+  const svg = Skia.SVG.MakeFromString(devPatternSvg('#7A3B12'));
   const out: string[] = [];
   for (let i = 0; i < n; i++) {
     const surf = Skia.Surface.Make(w, h);
@@ -56,10 +56,10 @@ function drawFrames(dir: Directory, n: number): string[] {
       c.save();
       c.translate(w / 2, h / 2);
       c.rotate(360 * t, 0, 0);
-      const k = (w * 0.7) / MOCK_VIEWBOX.width;
+      const k = (w * 0.7) / art.width;
       c.scale(k, k);
-      c.translate(-MOCK_VIEWBOX.width / 2, -MOCK_VIEWBOX.height / 2);
-      c.drawSvg(svg, MOCK_VIEWBOX.width, MOCK_VIEWBOX.height);
+      c.translate(-art.width / 2, -art.height / 2);
+      c.drawSvg(svg, art.width, art.height);
       c.restore();
     }
     const bar = Skia.Paint();
@@ -97,7 +97,7 @@ async function run(report: Report): Promise<void> {
   for (const f of frames) native.addFrame(f);
   const out1 = new File(Paths.cache, 'selftest-session.mp4');
   t = performance.now();
-  const r1 = await native.finish(out1.uri, OUTPUT_FPS, OUTPUT_LONG_SIDE);
+  const r1 = await native.finish(out1.uri, TIMELAPSE_FPS, VIDEO_LONG_EDGE);
   report.session = { ...r1, ms: Math.round(performance.now() - t), bytes: out1.size, progress };
   sub.remove();
   native.reset();
@@ -109,14 +109,14 @@ async function run(report: Report): Promise<void> {
   const withBad = [...frames.slice(0, 30), bad.uri, ...frames.slice(30, 60)];
   const out2 = new File(Paths.cache, 'selftest-encode.mp4');
   t = performance.now();
-  const r2 = await native.encode(withBad, out2.uri, OUTPUT_FPS, OUTPUT_LONG_SIDE);
+  const r2 = await native.encode(withBad, out2.uri, TIMELAPSE_FPS, VIDEO_LONG_EDGE);
   report.encode = { ...r2, ms: Math.round(performance.now() - t) };
 
   // 3) Cancel mid-encode → ERR_CANCELLED, no partial file.
   const big = Array.from({ length: 600 }, (_, i) => frames[i % frames.length]!);
   const out3 = new File(Paths.cache, 'selftest-cancel.mp4');
   if (out3.exists) out3.delete();
-  const p3 = native.encode(big, out3.uri, OUTPUT_FPS, OUTPUT_LONG_SIDE);
+  const p3 = native.encode(big, out3.uri, TIMELAPSE_FPS, VIDEO_LONG_EDGE);
   setTimeout(() => native.cancel(), 300);
   try {
     await p3;
@@ -149,9 +149,10 @@ async function run(report: Report): Promise<void> {
   t = performance.now();
   const view = { width: 390, height: 844 };
   const rgba = renderOverlayRGBA({
-    source: { kind: 'svg', svg: composeMockSvg('all', { color: '#FFFFFF' }) },
-    design: MOCK_VIEWBOX,
-    transform: fitTransform(view, MOCK_VIEWBOX),
+    source: { kind: 'svg', svg: devPatternSvg('#FFFFFF') },
+    design: devPatternArtSize(),
+    view,
+    transform: fitTransformW(view, false),
     rotation: 0,
     opacity: 0.55,
     out: { width: 1920, height: 2560 },

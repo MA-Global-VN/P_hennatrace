@@ -6,6 +6,8 @@ import { multiply, overlayMatrix, type Affine, type OverlayTransform, type Size 
 export type OverlayRenderInput = {
   source: DesignSource;
   design: Size;
+  /** View (dp) the transform was made in. */
+  view: Size;
   transform: OverlayTransform;
   /** Snapped rotation (degrees) as shown on screen. */
   rotation: number;
@@ -31,7 +33,7 @@ export function renderOverlayImage(i: OverlayRenderInput): SkImage | null {
   const canvas = surface.getCanvas();
   canvas.clear(Skia.Color('transparent'));
   canvas.save();
-  canvas.concat(Skia.Matrix(toSkMatrixValues(multiply(i.viewToOut, overlayMatrix(i.transform, i.design, i.rotation)))));
+  canvas.concat(Skia.Matrix(toSkMatrixValues(multiply(i.viewToOut, overlayMatrix(i.transform, i.design, i.view, i.rotation)))));
   const paint = Skia.Paint();
   paint.setAlphaf(Math.min(1, Math.max(0, i.opacity)));
   canvas.saveLayer(paint);

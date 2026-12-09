@@ -1,80 +1,86 @@
+import * as domain from '@/domain/overlay';
+
 import {
   applyAffine,
   applyPan,
   applyPinchRotate,
-  clampScale,
-  fitScale,
-  fitTransform,
-  isOnScreen,
+  clampCenterW,
+  clampScaleW,
+  fitTransformW,
   multiply,
-  normalizeDegrees,
+  normalizeDegreesW,
   overlayMatrix,
-  rescaleForView,
-  snapRotation,
+  pixelsPerUnit,
+  snapRotationW,
   viewToCoverImage,
   type OverlayTransform,
 } from '../math';
 
 const view = { width: 400, height: 800 };
-const design = { width: 400, height: 600 };
+const design = { width: 300, height: 400 };
 
-describe('fit', () => {
-  it('fits 80 % of the view width, centred, upright', () => {
-    const t = fitTransform(view, design);
-    expect(t).toEqual({ x: 200, y: 400, scale: 0.8, rotation: 0, flipH: false });
+/** Same rules as src/domain/overlay (single source): every worklet mirror must agree on many inputs. */
+describe('worklet mirrors = domain rules', () => {
+  const nums = [-1e9, -725, -361, -360, -270.5, -90, -4, -3.99, -0.5, -0, 0, 0.1, 0.19, 0.2, 1, 3.9, 4, 4.01, 45, 86, 89.9, 94, 95, 176, 184, 266, 274, 356, 359.9, 360, 364, 720, 1e9, NaN, Infinity, -Infinity];
+  it.each(nums)('clampScale(%p)', (n) => expect(clampScaleW(n)).toBe(domain.clampScale(n)));
+  it.each(nums)('normalizeDegrees(%p)', (n) => expect(normalizeDegreesW(n)).toBe(domain.normalizeDegrees(n)));
+  it.each(nums)('snapRotation(%p)', (n) => expect(snapRotationW(n)).toEqual(domain.snapRotation(n)));
+  it('fitTransform', () => {
+    expect(fitTransformW(view, true)).toEqual(domain.fitTransform(view, true));
+    expect(fitTransformW(view, false)).toEqual(domain.fitTransform(view, false));
   });
-  it('a tall design is limited by 80 % of the height', () => {
-    expect(fitScale({ width: 400, height: 400 }, { width: 100, height: 400 })).toBeCloseTo(0.8);
-  });
-  it('degenerate design → scale 1', () => {
-    expect(fitScale(view, { width: 0, height: 10 })).toBe(1);
-  });
-  it('keeps flipH (Left hand default)', () => {
-    expect(fitTransform(view, design, true).flipH).toBe(true);
-  });
-});
-
-describe('scale clamp 0.2–5 of the fitted size', () => {
-  it('clamps both ends', () => {
-    expect(clampScale(0.01, 0.8)).toBeCloseTo(0.16);
-    expect(clampScale(100, 0.8)).toBeCloseTo(4);
-    expect(clampScale(1, 0.8)).toBe(1);
-  });
-});
-
-describe('rotation snap ≤ 4°', () => {
   it.each([
-    [3, 0, true],
-    [-3.9, 0, true],
-    [356.5, 0, true],
-    [88, 90, true],
-    [184, 180, true],
-    [272, 270, true],
-    [5, 5, false],
-    [45, 45, false],
-    [-10, 350, false],
-  ])('%p° → %p° (snapped %p)', (input, out, snapped) => {
-    const r = snapRotation(input);
-    expect(r.rotation).toBeCloseTo(out);
-    expect(r.snapped).toBe(snapped);
+    [200, 400],
+    [-50, 900],
+    [500, -1],
+    [NaN, 10],
+    [10, Infinity],
+  ])('clampCenter(%p, %p)', (x, y) => {
+    const t = { x, y, scale: 1, rotation: 0, flipH: false };
+    expect(clampCenterW(t, view)).toEqual(domain.clampCenter(t, view));
   });
-  it('normalises', () => {
-    expect(normalizeDegrees(-90)).toBe(270);
-    expect(normalizeDegrees(720)).toBe(0);
+  it('a sequence of drags = domain applyGesture with the summed translation', () => {
+    const start: OverlayTransform = { x: 200, y: 400, scale: 1.3, rotation: 10, flipH: false };
+    let t = start;
+    const moves = [
+      [10, -5],
+      [33, 12],
+      [-80, 40],
+      [5, 5],
+    ];
+    for (const [dx, dy] of moves) t = applyPan(t, dx!, dy!, view);
+    expect(t).toEqual(domain.applyGesture(start, { translationX: -32, translationY: 52 }, view));
+  });
+  it('pinch + twist about the design centre = domain applyGesture (scale, rotation)', () => {
+    const start: OverlayTransform = { x: 200, y: 400, scale: 1, rotation: 0, flipH: false };
+    let t = start;
+    for (const k of [1.1, 1.2, 0.95, 1.3]) t = applyPinchRotate(t, k, 0.05, start.x, start.y, view);
+    const d = domain.applyGesture(start, { scale: 1.1 * 1.2 * 0.95 * 1.3, rotation: (0.2 * 180) / Math.PI }, view);
+    expect(t.scale).toBeCloseTo(d.scale);
+    expect(t.rotation).toBeCloseTo(d.rotation);
+    expect(t.x).toBeCloseTo(d.x);
+    expect(t.y).toBeCloseTo(d.y);
+  });
+  it('scale is clamped at the domain limits while pinching', () => {
+    let t = fitTransformW(view, false);
+    for (let i = 0; i < 40; i++) t = applyPinchRotate(t, 1.5, 0, 200, 400, view);
+    expect(t.scale).toBe(domain.MAX_SCALE);
+    for (let i = 0; i < 80; i++) t = applyPinchRotate(t, 0.5, 0, 200, 400, view);
+    expect(t.scale).toBe(domain.MIN_SCALE);
+  });
+  it('released rotation snaps like domain endGesture', () => {
+    const t: OverlayTransform = { x: 1, y: 1, scale: 1, rotation: 92.5, flipH: false };
+    expect(snapRotationW(t.rotation).rotation).toBe(domain.endGesture(t).rotation);
   });
 });
 
-describe('gestures', () => {
+describe('gesture feel (2D only)', () => {
   const t0: OverlayTransform = { x: 200, y: 400, scale: 1, rotation: 0, flipH: false };
-  it('pan moves the centre', () => {
-    expect(applyPan(t0, 10, -5)).toMatchObject({ x: 210, y: 395 });
-  });
-  it('pinch about the focal point keeps that point fixed on the design', () => {
-    const focal = { x: 100, y: 300 };
-    const before = overlayMatrix(t0, design);
-    const t1 = applyPinchRotate(t0, 2, 0, focal.x, focal.y, 1);
-    const after = overlayMatrix(t1, design);
-    // design point under the focal before → still under it after
+  it('pinch about an off-centre focal point keeps that design point under the fingers', () => {
+    const focal = { x: 150, y: 350 };
+    const before = overlayMatrix(t0, design, view, 0);
+    const t1 = applyPinchRotate(t0, 1.5, 0, focal.x, focal.y, view);
+    const after = overlayMatrix(t1, design, view, 0);
     const inv = (m: number[], x: number, y: number) => {
       const det = m[0]! * m[3]! - m[1]! * m[2]!;
       const dx = x - m[4]!;
@@ -85,68 +91,44 @@ describe('gestures', () => {
     const q = applyAffine(after, p.x, p.y);
     expect(q.x).toBeCloseTo(focal.x);
     expect(q.y).toBeCloseTo(focal.y);
-    expect(t1.scale).toBe(2);
   });
-  it('twist about the anchor rotates the centre around it', () => {
-    const t1 = applyPinchRotate(t0, 1, Math.PI / 2, 200, 300, 1);
+  it('twist about an anchor rotates the centre around it (screen y down → clockwise)', () => {
+    const t1 = applyPinchRotate(t0, 1, Math.PI / 2, 200, 300, view);
     expect(t1.rotation).toBeCloseTo(90);
-    // centre (200,400) is 100 below the anchor → 90° clockwise (screen) puts it 100 left
     expect(t1.x).toBeCloseTo(100);
     expect(t1.y).toBeCloseTo(300);
   });
-  it('scale clamped during pinch, centre moves by the clamped ratio only', () => {
-    const t1 = applyPinchRotate({ ...t0, scale: 4 }, 10, 0, 0, 0, 1);
-    expect(t1.scale).toBe(5);
-    expect(t1.x).toBeCloseTo(250);
+  it('drag off the edge stops at the edge (domain clampCenter)', () => {
+    expect(applyPan(t0, -1000, 0, view).x).toBe(0);
   });
-  it('ignores NaN / zero deltas', () => {
-    expect(applyPinchRotate(t0, NaN, NaN, 0, 0, 1)).toMatchObject({ x: 200, y: 400, scale: 1, rotation: 0 });
-    expect(applyPinchRotate(t0, 0, 0, 0, 0, 1).scale).toBe(1);
+  it('NaN deltas change nothing', () => {
+    expect(applyPinchRotate(t0, NaN, NaN, 0, 0, view)).toEqual(t0);
   });
 });
 
-describe('matrix', () => {
+describe('matrices', () => {
+  it('scale 1 = 80 % of the view width (domain displaySize)', () => {
+    expect(pixelsPerUnit(view, design, 1) * design.width).toBeCloseTo(domain.displaySize(view, design, 1).width);
+  });
   it('maps the design centre to (x, y)', () => {
     const t = { x: 123, y: 456, scale: 2, rotation: 37, flipH: true };
-    const c = applyAffine(overlayMatrix(t, design), design.width / 2, design.height / 2);
+    const c = applyAffine(overlayMatrix(t, design, view, t.rotation), design.width / 2, design.height / 2);
     expect(c.x).toBeCloseTo(123);
     expect(c.y).toBeCloseTo(456);
   });
-  it('flipH mirrors left/right', () => {
+  it('flipH mirrors left / right', () => {
     const t = { x: 0, y: 0, scale: 1, rotation: 0, flipH: true };
-    const left = applyAffine(overlayMatrix(t, design), 0, 300);
-    expect(left.x).toBeCloseTo(200);
+    const left = applyAffine(overlayMatrix(t, design, view, 0), 0, 200);
+    expect(left.x).toBeCloseTo(160); // half of the fitted 320 dp width
   });
-  it('uses the passed (snapped) rotation', () => {
-    const t = { x: 0, y: 0, scale: 1, rotation: 3, flipH: false };
-    const top = applyAffine(overlayMatrix(t, design, 0), 200, 0);
-    expect(top.x).toBeCloseTo(0);
-    expect(top.y).toBeCloseTo(-300);
+  it('multiply composes', () => {
+    expect(applyAffine(multiply([2, 0, 0, 2, 10, 0], [1, 0, 0, 1, 5, 5]), 0, 0)).toEqual({ x: 20, y: 10 });
   });
-  it('multiply composes (m ∘ n)', () => {
-    const m = multiply([2, 0, 0, 2, 10, 0], [1, 0, 0, 1, 5, 5]);
-    expect(applyAffine(m, 0, 0)).toEqual({ x: 20, y: 10 });
-  });
-});
-
-describe('view → cover image (burn-in mapping)', () => {
-  it('portrait 4:3 photo behind a taller view: crops left/right', () => {
-    // view 400×800, photo 1920×2560 → preview scale = max(400/1920, 800/2560)=0.3125, image 600 wide, 100 cropped each side
+  it('view → cover photo: portrait 4:3 photo behind a taller view crops left / right', () => {
     const m = viewToCoverImage({ width: 400, height: 800 }, { width: 1920, height: 2560 });
     expect(applyAffine(m, 0, 0)).toEqual({ x: 320, y: 0 });
     const br = applyAffine(m, 400, 800);
     expect(br.x).toBeCloseTo(1600);
     expect(br.y).toBeCloseTo(2560);
-  });
-});
-
-describe('misc', () => {
-  it('isOnScreen', () => {
-    expect(isOnScreen({ x: 200, y: 400, scale: 1, rotation: 0, flipH: false }, design, view)).toBe(true);
-    expect(isOnScreen({ x: -1000, y: 400, scale: 1, rotation: 0, flipH: false }, design, view)).toBe(false);
-  });
-  it('rescaleForView keeps relative position', () => {
-    const t = rescaleForView({ x: 200, y: 400, scale: 1, rotation: 10, flipH: false }, view, { width: 800, height: 1000 });
-    expect(t).toEqual({ x: 400, y: 500, scale: 2, rotation: 10, flipH: false });
   });
 });
