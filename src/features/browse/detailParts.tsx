@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useRef } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { DrawingHand } from '@/db/repos/settings';
 import type { ResultRow } from '@/db/types';
@@ -10,7 +10,7 @@ import { t } from '@/i18n';
 import { routes, type DesignRef } from '@/routes';
 import { appDeps, useResultsForDesign, useSettings } from '@/services/app';
 import { changeSettings } from '@/services/appSettings';
-import { fixed, FONT_FAMILY, useTheme } from '@/theme';
+import { fixed, FONT_FAMILY, useTheme, valueRowStacked } from '@/theme';
 import { Button, Icon, Txt } from '@/ui';
 
 import { useMenu, type MenuAnchor } from './PopupMenu';
@@ -42,6 +42,16 @@ export function DrawingHandRow() {
       { key: 'right', label: t('library:s04.rightHand'), selected: hand === 'right', onPress: () => pick('right') },
       { key: 'left', label: t('library:s04.leftHand'), selected: hand === 'left', onPress: () => pick('left') },
     ], anchor.current);
+  // From 150 % text the value goes under the title (like ListRow), so "Drawing on" never breaks mid-word.
+  const stacked = valueRowStacked(useWindowDimensions().fontScale);
+  const value = (
+    <View ref={anchor} collapsable={false} style={[styles.handValue, stacked ? styles.handValueStacked : null]}>
+      <Txt variant="bodySm" color="inkMuted" style={{ fontFamily: FONT_FAMILY[500] }}>
+        {handLabel(hand)}
+      </Txt>
+      <Icon name="chevD" size={18} color={colors.inkMuted} />
+    </View>
+  );
   return (
     <View style={{ marginHorizontal: space[4], marginTop: space[2] }}>
       <Pressable
@@ -59,13 +69,9 @@ export function DrawingHandRow() {
           <Txt variant="bodySm" color="inkMuted">
             {t('library:s04.drawingOnSub')}
           </Txt>
+          {stacked ? value : null}
         </View>
-        <View ref={anchor} collapsable={false} style={styles.handValue}>
-          <Txt variant="bodySm" color="inkMuted" style={{ fontFamily: FONT_FAMILY[600] }}>
-            {handLabel(hand)}
-          </Txt>
-          <Icon name="chevD" size={18} color={colors.inkMuted} />
-        </View>
+        {stacked ? null : value}
       </Pressable>
       {menu.element}
     </View>
@@ -155,6 +161,7 @@ const styles = StyleSheet.create({
   handRow: { minHeight: 64, flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderBottomWidth: 1, paddingVertical: 8 },
   handTile: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   handValue: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 48 },
+  handValueStacked: { minHeight: 32, alignSelf: 'flex-start' },
   thumb: { width: 96, height: 96, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   vbadge: { position: 'absolute', right: 6, bottom: 6, flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: 'rgba(16,10,6,0.62)', paddingHorizontal: 6, paddingVertical: 3, borderRadius: 6 },
   li: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },

@@ -7,7 +7,7 @@ import { t } from '@/i18n';
 import { routes } from '@/routes';
 import { appDeps } from '@/services/app';
 import { completeOnboarding } from '@/services/appSettings';
-import { useTheme } from '@/theme';
+import { atLeastScale, useTheme } from '@/theme';
 import { Button, Icon, Note, TextButton, Txt, type IconName } from '@/ui';
 
 import { Dots } from './detailParts';
@@ -108,8 +108,9 @@ function Page({ width, children }: { width: number; children: ReactNode }) {
 
 function PageOne() {
   const { colors, space } = useTheme();
-  const { width, height } = useWindowDimensions();
-  const box = Math.min(300, width - 48, Math.max(180, height * 0.38));
+  const { width, height, fontScale } = useWindowDimensions();
+  // Large text needs the room: the drawing shrinks so the title stays on screen (200 %, 320 × 640).
+  const box = Math.min(300, width - 48, Math.max(140, height * (atLeastScale(fontScale, 1.6) ? 0.22 : 0.38)));
   return (
     <View style={[styles.flex, { gap: space[6] }]}>
       <View style={[styles.flex, styles.center]}>
