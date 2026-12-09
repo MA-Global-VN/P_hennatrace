@@ -1,5 +1,5 @@
 import { BlendMode, Canvas, Group, Image, Path, Picture, Skia, type SkImage, type SkPicture } from '@shopify/react-native-skia';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { PixelRatio, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { useAnimatedReaction, useDerivedValue, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -10,6 +10,23 @@ import { overlayMatrix, pixelsPerUnit, rasterScaleBucket, type Affine, type Over
 
 /** Longest side of the cached raster (px): 1 920 × 2 560 RGBA ≈ 20 MB for a 3:4 design. */
 export const RASTER_MAX_SIDE = 2560;
+
+const DISPOSE_DELAY_MS = 1000;
+
+/**
+ * Frees a Skia object once nothing renders it any more (replaced by a new one, or the screen closed). Deferred so the
+ * UI thread has drawn its successor; a StrictMode re-mount that keeps the same object does not free it.
+ */
+function useDisposeWhenDropped(obj: { dispose(): void } | null): void {
+  const live = useRef<{ dispose(): void } | null>(null);
+  useEffect(() => {
+    live.current = obj;
+    return () => {
+      live.current = null;
+      if (obj) setTimeout(() => live.current !== obj && obj.dispose(), DISPOSE_DELAY_MS);
+    };
+  }, [obj]);
+}
 
 /**
  * The design flattened into one CPU image at `pxPerUnit` — drawn every frame as a single textured quad with alpha
@@ -123,6 +140,10 @@ export function DesignOverlay({ source, design, view, transform, displayRotation
     },
   );
   const raster = useMemo(() => (picture && bucket > 0 ? rasterizeDesign(picture, design, bucket) : null), [picture, design, bucket]);
+  // A raster is up to ~20 MB of native memory the JS GC doesn't see: free the old one when the colour / step /
+  // stroke / zoom bucket changes, and both on leaving the screen.
+  useDisposeWhenDropped(raster);
+  useDisposeWhenDropped(picture);
   const alpha = Math.min(1, Math.max(0, opacity));
 
   const matrix = useDerivedValue(() => {
