@@ -7,7 +7,7 @@
 > **Máy:** `T` = jest (ghi file test) · `AVD30` = máy ảo P7_Weak_API30 (1080×2280, Android 11) · `AVD37` = Medium_Phone_API_37 (1080×2400,
 > Android 17) · `Tab37` = Tablet_API_37 (2560×1600) · `A13` = Galaxy A13 R58TC12SRZW (Android 14, 32-bit, chỉ khi điều phối báo "A13 rảnh") ·
 > `iOS` = giả lập CI làn I (camera ⏭). Mốc thời gian / đổi giờ → **chỉ máy ảo**, không đổi giờ A13.
-> Lỗi: Android `B4-01…`, iOS `B4-80…` (do làn I ghi).
+> Lỗi: Android `B4-01…`, iOS `B4-80…` (do làn I ghi). TalkBack: bỏ khỏi Bước 4 (Phương 10/12).
 
 **Bản thử:** `dev` = `main` **ce9ee96** (đóng Bước 3). Android: APK release x86_64 (máy ảo) + armeabi-v7a (A13) dựng từ ce9ee96, ký debug.
 Code app đổi sau bản A13 kiểm cuối 64ba729: S-05/S-06 "Couldn't open this design" (85e9d22, d4e4a78), đèn "superseded" (7283636),
@@ -82,7 +82,6 @@ Code app đổi sau bản A13 kiểm cuối 64ba729: S-05/S-06 "Couldn't open th
 | TC-084 | F-10 khoá + Home | Khoá màn (S-05 và S-06) → Home → về | Vẫn khoá, mẫu đúng chỗ (§3.5) | AVD30 | ⬜ |
 | TC-085 | F-14 độ sáng + Home | Lightbox → Home → về → Back | Ra ngoài trả độ sáng; về lại tối đa; thoát trả mức cũ | AVD30 | ⬜ |
 | TC-086 | F-12 S-08 + nền | Chụp → S-08 có chữ → Home 1 phút → về; lặp với "Don't keep activities" | Sheet + ảnh còn; bị tắt tiến trình → không kết quả hỏng/ảnh mồ côi (ghi hành vi) | AVD30 | ⬜ |
-| TC-087 | Truy cập (TalkBack) | `uiautomator dump` S-02, S-04, S-05, S-06, S-11, S-12, S-14: nút chỉ có icon | Mọi nút bấm được có text hoặc content-desc đọc được (♡, công cụ cột phải, ổ khoá, Steps) | AVD30 | ⬜ |
 
 ## E. Vùng hay lỗi (quyền, mất dữ liệu, sao lưu, nền↔tiền cảnh, bộ nhớ, xoay/cỡ màn)
 | Mã | Tính năng | Trường hợp | Kết quả mong đợi | Máy | Kết quả |
