@@ -44,6 +44,11 @@ export function ImportScreen() {
   const [picked, setPicked] = useState<Picked | null>(null);
   /** The normalised (≤ 2,048 px) image behind `picked` — what rotate / crop use. */
   const source = useRef<Promise<Picked> | null>(null);
+  const pickSeq = useRef(0);
+  const returnedAt = useRef(0);
+  const painted = (uri: string) => {
+    console.log(`[import] preview painted ${uri.split('/').pop()} +${Date.now() - returnedAt.current} ms after the result`);
+  };
   const [cropped, setCropped] = useState<Picked | null>(null);
   const [problem, setProblem] = useState<Problem>(null);
   const [hideCamera, setHideCamera] = useState(false);
@@ -92,12 +97,19 @@ export function ImportScreen() {
       }
       return;
     }
+    returnedAt.current = Date.now();
     const p = imageSizeProblem(r.image.width, r.image.height);
     setProblem(p);
     if (p) return;
-    // Crop shows the picked file at once; rotate / Next work on the normalised JPEG (`source`), ready meanwhile.
+    // Crop shows the quick preview at once; rotate / Next work on the normalised JPEG (`source`), ready meanwhile —
+    // and then shown instead of the preview (sharper), keeping the picture's own size for the crop maths.
     const mine = r.ready;
     source.current = mine;
+    pickSeq.current++;
+    void mine.then((img) => {
+      if (source.current !== mine) return;
+      setPicked((p) => (p && p.uri !== img.uri ? { ...p, uri: img.uri } : p));
+    }, () => undefined);
     mine.catch(() => {
       if (source.current !== mine) return;
       source.current = null;
@@ -279,7 +291,7 @@ export function ImportScreen() {
           {step === 2 && picked && area && crop ? (
             <>
               <View>
-                <CropFrame uri={picked.uri} frame={frame} area={area} rect={crop} ratio={ratio} onChange={setRect} />
+                <CropFrame uri={picked.uri} imageKey={`pick-${pickSeq.current}`} onPainted={painted} frame={frame} area={area} rect={crop} ratio={ratio} onChange={setRect} />
                 {working ? spinner : null}
               </View>
               <View style={styles.row}>

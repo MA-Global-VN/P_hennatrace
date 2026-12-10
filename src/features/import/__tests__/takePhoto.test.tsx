@@ -128,16 +128,48 @@ const showing = (root: TestInstance, uri: string) =>
   root.queryAll((n) => Array.isArray(n.props.source) && n.props.source.some((x: { uri?: string }) => x?.uri === uri)).length > 0;
 
 const photo = { canceled: false, assets: [{ uri: 'file:///cam/p.jpg', width: 3000, height: 4000 }] };
+const PREVIEW = 'file:///cache/prev.jpg';
+const NORMALISED = 'file:///cache/norm.jpg';
+const rendered = (uri: string, width: number, height: number) => ({ renderAsync: async () => ({ saveAsync: async () => ({ uri, width, height }) }) });
+/** The quick preview (bound ≤ 1,024) is made; the ≤ 2,048 px copy finishes when `finish` is called (or never). */
+function previewThenNormalised() {
+  let finish = () => {};
+  const later = new Promise<void>((r) => (finish = r));
+  mockManip.mockImplementation((_uri: string, o?: { maxWidth?: number }) =>
+    o?.maxWidth && o.maxWidth <= 1024
+      ? rendered(PREVIEW, 767, 1023)
+      : { renderAsync: async () => later.then(() => ({ saveAsync: async () => ({ uri: NORMALISED, width: 1535, height: 2047 }) })) },
+  );
+  return () => finish();
+}
 
-test('camera photo: Crop shows it at once, before the ≤ 2,048 px copy is ready', async () => {
+test('camera photo: Crop shows a quick small preview at once — never the 50 MP original', async () => {
   mockPerm.granted = true;
   mockRequest.mockResolvedValueOnce({ granted: true, canAskAgain: true });
   mockLaunch.mockResolvedValueOnce(photo as never);
-  mockManip.mockReturnValue({ renderAsync: () => new Promise(() => {}) }); // normalising never finishes here
+  previewThenNormalised(); // normalising never finishes here
   const root = await open();
   await press(takeButton(root));
   expect(texts(root)).toContain('Next');
-  expect(showing(root, 'file:///cam/p.jpg')).toBe(true);
+  expect(showing(root, PREVIEW)).toBe(true);
+  expect(showing(root, 'file:///cam/p.jpg')).toBe(false);
+  const preview = mockManip.mock.calls.find((c) => (c[1] as { maxWidth?: number } | undefined)?.maxWidth! <= 1024);
+  expect(preview?.[1]).toEqual({ maxWidth: 999, maxHeight: 999 }); // 4000 / 4 − 1: decoded at 1/4
+});
+
+test('the sharper ≤ 2,048 px copy replaces the preview once it is ready', async () => {
+  mockPerm.granted = true;
+  mockRequest.mockResolvedValueOnce({ granted: true, canAskAgain: true });
+  mockLaunch.mockResolvedValueOnce(photo as never);
+  const finish = previewThenNormalised();
+  const root = await open();
+  await press(takeButton(root));
+  expect(showing(root, PREVIEW)).toBe(true);
+  await act(async () => {
+    finish();
+  });
+  expect(showing(root, NORMALISED)).toBe(true);
+  expect(showing(root, PREVIEW)).toBe(false);
 });
 
 test('photo that cannot be normalised: back to Choose with the error', async () => {
@@ -166,7 +198,7 @@ describe('memory before the system camera, Back inside S-07', () => {
     mockRouter.replace.mockClear();
     mockRouter.canGoBack.mockReturnValue(true);
     mockPerm.granted = true;
-    mockManip.mockReturnValue({ renderAsync: () => new Promise(() => {}) });
+    previewThenNormalised();
   });
 
   test('image caches are cleared before the camera opens', async () => {
@@ -190,7 +222,7 @@ describe('memory before the system camera, Back inside S-07', () => {
     expect(texts(root)).toContain('Discard this image?');
     await press(button(root, 'Discard'));
     expect(texts(root)).toContain('Take a photo');
-    expect(showing(root, 'file:///cam/p.jpg')).toBe(false);
+    expect(showing(root, PREVIEW)).toBe(false);
     expect(mockRouter.back).not.toHaveBeenCalled();
     expect(mockRouter.replace).not.toHaveBeenCalled();
   });
@@ -203,7 +235,7 @@ describe('memory before the system camera, Back inside S-07', () => {
     await press(button(root, 'Back'));
     await press(button(root, 'Keep editing'));
     expect(texts(root)).not.toContain('Discard this image?');
-    expect(showing(root, 'file:///cam/p.jpg')).toBe(true);
+    expect(showing(root, PREVIEW)).toBe(true);
   });
 
   test('Back on Choose leaves S-07; if it is the only screen, to Library (never out of the app)', async () => {
