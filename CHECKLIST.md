@@ -78,6 +78,7 @@
 - [x] Lỗi: khôi phục 130 MB hết bộ nhớ → 2C sao lưu định dạng 2 theo luồng (khối ≤ 1 MiB): 515 MB giữ ≤ 7 MB (jest), máy ảo 43 MB ổn
 - [x] Nghi rò bộ nhớ S-12 → KHÔNG rò ở bản release (3D 2d3a535, máy ảo): S-11→S-12→Back ×60, PSS 127→181–188 rồi chững, nghỉ → 170 MB; Views về 260; mức tăng ở bản dev là do chế độ dev. Mượt p90: Settings 34 ms, S-11 cuộn 38 ms, S-12 vuốt 24 ms; 0 FATAL/ANR/OOM
 - [x] Hiệu năng S-13: "Using N MB" với 500 kết quả 2,1 s → 0,1 s (3D 33e30c7, máy ảo; gộp dev ac12628)
+- [ ] Lỗi (3A quét i18n): S-05/S-06 design tự nhập đọc lỗi (`failed`) → không báo gì → hiện "Couldn't open this design" + quay lại — 3C
 - [ ] Trước đóng: cài mới bản release A13 (khoá dịch thô, màn trắng), biên thời gian, test "backup cũ", chữ 100–200 % · ✅ phần xong: cài mới release A13 (e1352f4) → Onboarding; chữ 100/200 % A13 + API 37 ổn; "backup cũ": định dạng 2 không mở định dạng 1 — chấp nhận (chưa phát hành) · còn: quét khoá dịch thô (chuỗi i18n chưa dịch) trên bản cuối, biên thời gian
 - [x] Phương thử vẽ thật trên tay + trên giấy (A13) — 10/12 release e1352f4 ✅ mẫu đứng yên, dễ theo; thanh Detail Less↔More đổi nét ✅
 - [ ] Toàn bộ test xanh + cài chạy trên máy thật → gộp `dev` → `main`; nhắc Phương tạo khoá upload Android
