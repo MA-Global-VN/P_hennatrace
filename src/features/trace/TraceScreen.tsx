@@ -32,7 +32,7 @@ import { withDrawingHand } from '@/services/trace';
 import { ForcedSystemBars, useTheme } from '@/theme';
 import { VIDEO_LONG_EDGE } from '@/timelapse/recorder';
 import { canStartTimelapse, useTimelapse } from '@/timelapse/useTimelapse';
-import { ConfirmDialog, EmptyState, haptics, Icon, showToast, TraceButton } from '@/ui';
+import { ConfirmDialog, haptics, Icon, showToast, TraceButton } from '@/ui';
 
 import {
   compactControls,
@@ -52,7 +52,7 @@ import {
 import { dropTempFile, SaveResultSheet } from './SaveResultSheet';
 import { captureWithPreview, PREVIEW_LONG_SIDE } from './capturePreview';
 import { cleanupOnTraceOpen } from './cleanup';
-import { CameraStatePanel, CoachMarks, MakingFailed, MakingVideo, SafetyCard, TraceMenu, type CameraPanel, type MenuItem } from './TracePanels';
+import { CameraStatePanel, CoachMarks, DesignUnavailable, MakingFailed, MakingVideo, SafetyCard, TraceMenu, type CameraPanel, type MenuItem } from './TracePanels';
 import { CaptureRow, FocusMark, LockLayer, OpacitySlider, Palette, PausedBanner, RecPill, RightColumn, StepRow, TopBar, TraceHint } from './TraceControls';
 import { setLastTraceMode } from './session';
 import { traceLog } from './traceLog';
@@ -106,7 +106,7 @@ export function TraceScreen() {
     const m = parseTraceMode(params.mode);
     if (m) setMode(m);
   }
-  const { fixed, colors, scheme } = useTheme();
+  const { fixed, scheme } = useTheme();
   const win = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
@@ -476,18 +476,9 @@ export function TraceScreen() {
   const zoomLabel = caps && caps.zoomPresets.length > 1 ? (caps.zoomPresets.find((p) => Math.abs(p.zoom - zoom) < 1e-3)?.label ?? '1×') : null;
 
   // ---------------------------------------------------------------- render
-  if (design.status === 'missing') {
-    return (
-      <View style={[styles.root, styles.center, { padding: 24, backgroundColor: colors.paper }]}>
-        <EmptyState
-          icon="alert"
-          title={t('trace:s05.designNotFound')}
-          body={t('trace:s05.designNotFoundBody')}
-          actionLabel={t('trace:s05.goBack')}
-          onAction={() => router.back()}
-        />
-      </View>
-    );
+  // No design to draw (gone, or its image unreadable): say so — never a bare camera / white page (3A, 10/12).
+  if (design.status === 'missing' || design.status === 'failed') {
+    return <DesignUnavailable problem={design.status} onBack={() => router.back()} />;
   }
 
   const panel: CameraPanel | null =
