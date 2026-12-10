@@ -69,7 +69,10 @@ DATA=$(xcrun simctl get_app_container "$UDID" "$BUNDLE" data)
 START=$(date +%s)
 FAILS=0
 if [ -f "$DIR/prepare.sh" ]; then
-  run_capped 300 "$OUT/prepare.log" env UDID="$UDID" BUNDLE="$BUNDLE" DATA="$DATA" bash "$DIR/prepare.sh"     || { FAILS=$((FAILS+1)); echo "::error::$LANE prepare.sh failed"; }
+  # 420 s: record-clip.sh may try 3 recordings + a synthesized clip.
+  run_capped 420 "$OUT/prepare.log" env UDID="$UDID" BUNDLE="$BUNDLE" DATA="$DATA" bash "$DIR/prepare.sh"     || { FAILS=$((FAILS+1)); echo "::error::$LANE prepare.sh failed"; }
+  # Warnings (e.g. no clip recorded) do not fail the lane; they go to summary.txt.
+  grep -h '::warning::' "$OUT/prepare.log" | sed 's/^.*::warning:://' >> "$OUT/warnings.txt" || true
 fi
 for FLOW in $(ls "$DIR"/*.yaml | sort); do
   NAME=$(basename "$FLOW" .yaml)
@@ -106,7 +109,9 @@ find "$OUT" -name '*.png' -not -path "$OUT/png/*" -exec cp {} "$OUT/png/" \;
 ls "$OUT/png" > "$OUT/png-list.txt"
 RUNNING=$(xcrun simctl spawn "$UDID" launchctl list | grep -c "UIKitApplication:$BUNDLE")
 CRASHES=$(find ~/Library/Logs/DiagnosticReports -newermt "@$START" \( -name '*.ips' -o -name '*.crash' \) 2>/dev/null | xargs -r grep -l "$BUNDLE" 2>/dev/null | tee "$OUT/crash-reports.txt" | wc -l | tr -d ' ')
-echo "$LANE: flows/checks failed $FAILS · app running $RUNNING · crash reports $CRASHES · screenshots $(wc -l < "$OUT/png-list.txt" | tr -d ' ')" | tee "$OUT/summary.txt"
+WARNS=$( [ -f "$OUT/warnings.txt" ] && wc -l < "$OUT/warnings.txt" | tr -d ' ' || echo 0)
+echo "$LANE: flows/checks failed $FAILS · app running $RUNNING · crash reports $CRASHES · screenshots $(wc -l < "$OUT/png-list.txt" | tr -d ' ') · warnings $WARNS" | tee "$OUT/summary.txt"
+[ "$WARNS" != "0" ] && sed "s/^/  warning: /" "$OUT/warnings.txt" | tee -a "$OUT/summary.txt"
 xcrun simctl shutdown "$UDID" || true
 # Maestro's iOS driver runs `xcodebuild test-without-building` for this device on the host: end whatever still names it.
 pkill -f "$UDID" 2>/dev/null || true
