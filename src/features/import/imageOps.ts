@@ -121,10 +121,14 @@ async function readPendingAtStart(): Promise<PickOutcome | null> {
   return null;
 }
 
-/** App start: is there an image the picker / camera returned after Android stopped the app? (read once, kept) */
+/**
+ * Root mounted (app start, or the Activity re-created while the app lived on): is there an image the picker / camera
+ * returned after Android stopped the app or its Activity? Read each time the root mounts; kept for S-07.
+ */
 export async function hasPendingPhoto(): Promise<boolean> {
-  startupPending ??= readPendingAtStart();
-  return (await startupPending) != null;
+  const read = readPendingAtStart();
+  startupPending = read;
+  return (await read) != null;
 }
 
 /** S-07 opened: the kept start-up image if any, else whatever the picker still holds. */
