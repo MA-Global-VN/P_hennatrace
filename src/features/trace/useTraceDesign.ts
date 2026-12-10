@@ -13,6 +13,7 @@ import type { DesignRef } from '@/routes';
 import { useUserDesign } from '@/services/app';
 import { expoFileStore } from '@/services/native/expoFiles';
 
+import { loadDesignImage } from './designLoad';
 import { lineColorHex, stepView, strokeScaleOf } from './model';
 
 export interface TraceDesign {
@@ -78,7 +79,8 @@ export function useTraceDesign(ref: DesignRef | null): TraceDesignState {
   useEffect(() => {
     if (!filePath) return;
     let alive = true;
-    loadImage(expoFileStore.uri(filePath)).then(
+    // gone / unreadable / never loads → 'failed' (the screens say "Couldn't open this design")
+    loadDesignImage(filePath, { exists: (p) => expoFileStore.exists(p), load: (p) => loadImage(expoFileStore.uri(p)) }).then(
       (img) => alive && setImage({ path: filePath, img, failed: false }),
       () => alive && setImage({ path: filePath, img: null, failed: true }),
     );
