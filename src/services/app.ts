@@ -17,9 +17,11 @@ import { hasRestoreLeftovers, recoverIfLeftovers } from '@/backup/recovery';
 import { documentNames, expoBackupFiles } from '@/backup/native';
 import { cleanupTraceCache } from '@/features/trace/cleanup';
 
+import { finishDesignJobs } from './designJobs';
 import { cleanUpOnStart } from './housekeeping';
 import { expoFileStore, expoImageTools } from './native/expoFiles';
 import { makeVideoThumb } from './native/videoThumb';
+import { DESIGN_JOBS_DIR } from './paths';
 import type { AppDeps } from './ports';
 
 const hex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
@@ -46,7 +48,8 @@ const breathe = () => new Promise<void>((r) => setTimeout(r, 0));
 
 /**
  * Once the first screen settled (app/_layout.tsx: `afterFirstScreen(() => void runStartupHousekeeping())`):
- * the restore recovery first (a no-op when already done), then orphan files, then 3C's cache — one job per turn of
+ * the restore recovery first (a no-op when already done), then orphan files, then designs saved with their preview
+ * only, then 3C's cache — one job per turn of
  * the JS thread, so none of them holds up a tap on the Library. Never throws.
  */
 export async function runStartupHousekeeping(): Promise<void> {
@@ -54,6 +57,17 @@ export async function runStartupHousekeeping(): Promise<void> {
   await runStartupRecovery().catch(() => {});
   await breathe();
   cleanUpOnStart(appDeps);
+  await breathe();
+  // S-07 "Save"s whose full-size file a kill cut off (services/designJobs.ts); Skia's line-art code loads only then.
+  try {
+    if (appDeps.files.list(DESIGN_JOBS_DIR).length) {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const { drawFullDesign } = require('@/features/import/lineArt') as typeof import('@/features/import/lineArt');
+      await finishDesignJobs(appDeps, drawFullDesign);
+    }
+  } catch {
+    // next start
+  }
   await breathe();
   // 3C: timelapse frames / unsaved videos and photos left by a killed app (§3.8) — src/timelapse keeps them in cache/.
   try {

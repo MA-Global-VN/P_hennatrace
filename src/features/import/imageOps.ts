@@ -50,10 +50,14 @@ export async function normalize(a: { uri: string; width?: number; height?: numbe
   return save(ImageManipulator.manipulate(out.uri).resize(again));
 }
 
-/** Long side of the quick Crop preview (the crop frame is ~1,000 px wide on a phone). */
-export const PREVIEW_EDGE = 1024;
+/**
+ * Long side of the quick Crop preview. Half the crop frame (~1,000 px on a phone): a 12 MP photo decodes at 1/8, a
+ * 48 MP one at 1/16 — the cheapest steps of the JPEG decoder (Phương 10/12: Henna's part of "Take a photo" → Crop).
+ * Soft for the second until the normalised image (ready) replaces it.
+ */
+export const PREVIEW_EDGE = 512;
 
-/** Quick look at a big picture: decoded straight at a power-of-two reduction to ≤ 1,024 px, saved as a light JPEG. */
+/** Quick look at a big picture: decoded straight at a power-of-two reduction to ≤ 512 px, saved as a light JPEG. */
 async function previewOf(a: { uri: string; width: number; height: number }): Promise<Picked> {
   const bound = fastDecodeBound(a.width, a.height, PREVIEW_EDGE) ?? PREVIEW_EDGE;
   const ref = await ImageManipulator.manipulate(a.uri, { maxWidth: bound, maxHeight: bound }).renderAsync();

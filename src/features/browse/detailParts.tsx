@@ -15,6 +15,7 @@ import { Button, Icon, Txt } from '@/ui';
 import { useMenu, type MenuAnchor } from './PopupMenu';
 import { SectionHeader } from './parts';
 import { push } from './nav';
+import { markResultTap } from '../results/openTiming';
 
 /** The 3 ways to draw (S-04 / S-04b): Trace on hand (main) · Practice on paper · Lightbox (no camera). */
 export function TraceActions({ design }: { design: DesignRef }) {
@@ -103,7 +104,10 @@ function ResultThumb({ r }: { r: ResultRow }) {
   return (
     <Pressable
       testID={`result-${r.id}`}
-      onPress={() => push(routes.result(r.id))}
+      onPress={() => {
+        markResultTap();
+        push(routes.result(r.id));
+      }}
       accessibilityRole="button"
       accessibilityLabel={label}
       style={({ pressed }) => [styles.thumb, { borderRadius: radius.md, backgroundColor: colors.paperSunken, opacity: pressed ? 0.8 : 1 }]}

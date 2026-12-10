@@ -80,4 +80,11 @@ describe('S-07 fast decode bound', () => {
     expect(fastDecodeBound(2100, 1500, 2048)).toBe(2048);
     expect(fastDecodeBound(3000, 2000, 2048)).toBe(2048);
   });
+
+  test('Crop preview (512): 12 MP decodes at 1/8, 48 MP at 1/16', () => {
+    expect(fastDecodeBound(4000, 3000, 512)).toBe(499);
+    expect(glideSample(4000, 3000, 499)).toBe(8);
+    expect(fastDecodeBound(8000, 6000, 512)).toBe(499);
+    expect(glideSample(8000, 6000, 499)).toBe(16);
+  });
 });
