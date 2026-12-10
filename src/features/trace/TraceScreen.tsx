@@ -45,6 +45,7 @@ import {
   recordingPhase,
   slowCaptureNote,
   stepLabelParts,
+  stoppedTooShort,
   tipsToShow,
   torchFailed,
 } from './model';
@@ -217,6 +218,8 @@ export function TraceScreen() {
     if (tl.recorder && tl.recorder.snapshot.state === 'idle') cleanupOnTraceOpen();
   }, [tl.recorder]);
   const leaveAfter = useRef(false);
+  // "Stop & leave" with nothing recorded: go once the recorder is idle again (the leave guard is off by then).
+  const [leaveNow, setLeaveNow] = useState(false);
 
   // Gestures blocked while pinned, screen-locked or a sheet / panel covers the design.
   const gestureLocked = useSharedValue(false);
@@ -309,6 +312,9 @@ export function TraceScreen() {
 
   // Back / ← / iOS swipe: locked → hint only; recording → ask; making → ask to cancel (§4, §3.5).
   const blockLeave = screenLocked || recording || making;
+  useEffect(() => {
+    if (leaveNow && !blockLeave) router.back();
+  }, [leaveNow, blockLeave]);
   usePreventRemove(blockLeave, () => {
     if (making) return setDialog(phase === 'failed' ? 'discardFailed' : 'cancelMaking');
     const a = backAction({ screenLocked, recording });
@@ -347,7 +353,19 @@ export function TraceScreen() {
     } catch {
       thumbRef.current = null;
     }
-    await tl.recorder?.stop();
+    const end = await tl.recorder?.stop();
+    if (end && stoppedTooShort(end)) {
+      // Stopped before the first frame: nothing to make or keep — say so and stay on S-05 (or leave, if asked to).
+      tl.recorder?.discard();
+      const thumb = thumbRef.current;
+      thumbRef.current = null;
+      if (thumb) dropTempFile(`file://${thumb}`);
+      setPinned(false);
+      if (leaveAfter.current) {
+        leaveAfter.current = false;
+        setLeaveNow(true);
+      } else showHint(t('trace:s05.tooShort'), TOAST_MS);
+    }
   };
 
   const shoot = async () => {
