@@ -97,17 +97,13 @@ describe('splash', () => {
     expect(mockSplash).toEqual({ prevent: 1, hide: 1 });
   });
 
-  it('first content hides the splash the frame after it is drawn, once', () => {
-    jest.useFakeTimers();
+  it('first content hides the splash at once (no frame wait), once', () => {
     resetSplash();
     const before = mockSplash.hide;
     firstContentShown();
-    expect(mockSplash.hide).toBe(before);
-    jest.runOnlyPendingTimers();
     expect(mockSplash.hide).toBe(before + 1);
     firstContentShown();
-    jest.runOnlyPendingTimers();
+    hideSplash();
     expect(mockSplash.hide).toBe(before + 1);
-    jest.useRealTimers();
   });
 });
