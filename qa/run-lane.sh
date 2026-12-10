@@ -55,6 +55,7 @@ run_capped() {
 LANE="$1"; OUT="$2"; DIR="qa/maestro/$LANE"
 mkdir -p "$OUT/png"
 BUNDLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")
+EXE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")
 RUNTIME_ID=$(xcrun simctl list runtimes -j | python3 -c "import json,sys; r=[x for x in json.load(sys.stdin)['runtimes'] if x['platform']=='iOS' and x['isAvailable']]; print(r[-1]['identifier'])")
 TYPE=$(xcrun simctl list devicetypes -j | python3 -c "import json,sys,os; d=[x for x in json.load(sys.stdin)['devicetypes'] if x['name']==os.environ['DEVICE']]; print(d[0]['identifier'] if d else '')")
 if [ -z "$TYPE" ]; then TYPE=$(xcrun simctl list devicetypes -j | python3 -c "import json,sys; d=[x for x in json.load(sys.stdin)['devicetypes'] if x['name'].startswith('iPhone')]; print(d[-1]['identifier'])"); fi
@@ -84,7 +85,18 @@ for FLOW in $(ls "$DIR"/*.yaml | sort); do
     echo "::error::$LANE: maestro flow timed out after ${FLOW_TIMEOUT:-900} s: $NAME"
     pkill -f "maestro.*--device $UDID" 2>/dev/null || true
   fi
-  if [ "$CODE" != "0" ]; then FAILS=$((FAILS+1)); echo "::error::$LANE: maestro flow failed: $NAME"; fi
+  if [ "$CODE" != "0" ]; then
+    FAILS=$((FAILS+1)); echo "::error::$LANE: maestro flow failed: $NAME"
+    # What is on screen right now (Maestro's own debug output has the failed step; a timeout has none): picture +
+    # the visible texts, small enough for the qa-ios-small artifact.
+    xcrun simctl io "$UDID" screenshot "$OUT/$NAME/FAIL-screen.png" >/dev/null 2>&1 || true
+    run_capped 120 "$OUT/$NAME/FAIL-hierarchy.json" maestro --device "$UDID" hierarchy >/dev/null 2>&1 || true
+    python3 -I qa/hierarchy-texts.py "$OUT/$NAME/FAIL-hierarchy.json" > "$OUT/$NAME/FAIL-texts.txt" 2>&1 || true
+    head -40 "$OUT/$NAME/FAIL-texts.txt"
+    # The app's own log lines of the last 3 minutes (JS console + native), small: device-simulator.log is 100+ MB.
+    run_capped 120 "$OUT/$NAME/FAIL-applog.txt" xcrun simctl spawn "$UDID" log show --last 3m --style compact       --predicate "process == \"$EXE\"" >/dev/null 2>&1 || true
+    tail -60 "$OUT/$NAME/FAIL-applog.txt"
+  fi
 done
 xcrun simctl ui "$UDID" appearance light; xcrun simctl ui "$UDID" content_size large
 if [ -f "$DIR/check.sh" ]; then

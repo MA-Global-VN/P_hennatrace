@@ -227,6 +227,20 @@ jobs:
           fi
           if [ -n "$FAILED" ]; then echo "::error::lanes failed:$FAILED"; exit 1; fi
 
+      # Slow connections: summaries, log tails, failure texts and every picture as a ≤ 480 px JPEG (a few MB), uploaded
+      # before the full evidence so it is there even when that upload is slow.
+      - name: Small evidence (summaries + small JPEGs)
+        if: always()
+        run: bash qa/small-evidence.sh out small
+
+      - name: Upload small evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-ios-small-${{ github.run_number }}
+          path: small
+          retention-days: 7
+
       - name: Upload smoke evidence
         if: always()
         uses: actions/upload-artifact@v4
