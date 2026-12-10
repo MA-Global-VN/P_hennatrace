@@ -128,11 +128,13 @@ describe('illustrations', () => {
 
 describe('notFoundTarget (unknown deep links)', () => {
   it('maps known names to their tab and everything else to Library', () => {
-    expect(notFoundTarget('/library')).toBe('/');
-    expect(notFoundTarget('/Library/')).toBe('/');
-    expect(notFoundTarget('/my-designs')).toBe('/favorites?segment=designs');
-    expect(notFoundTarget('/myhenna')).toBe('/my-henna');
-    expect(notFoundTarget('/nope/deeper?x=1')).toBe('/');
-    expect(notFoundTarget('')).toBe('/');
+    expect(notFoundTarget('/library', true)).toBe('/');
+    expect(notFoundTarget('/Library/', true)).toBe('/');
+    expect(notFoundTarget('/my-designs', true)).toBe('/favorites?segment=designs');
+    expect(notFoundTarget('/myhenna', true)).toBe('/my-henna');
+    expect(notFoundTarget('/nope/deeper?x=1', true)).toBe('/');
+    expect(notFoundTarget('', true)).toBe('/');
+    expect(notFoundTarget('/library', false)).toBe('/onboarding');
+    expect(notFoundTarget('/my-designs', false)).toBe('/onboarding');
   });
 });

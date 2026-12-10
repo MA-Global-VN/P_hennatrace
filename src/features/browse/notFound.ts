@@ -18,7 +18,8 @@ const ALIASES: Record<string, () => Href> = {
   henna: routes.myHenna,
 };
 
-export function notFoundTarget(pathname: string): Href {
+export function notFoundTarget(pathname: string, onboarded: boolean): Href {
+  if (!onboarded) return routes.onboarding();
   const first = pathname.replace(/^\/+/, '').split(/[/?#]/)[0]?.toLowerCase() ?? '';
   return (ALIASES[first] ?? routes.library)();
 }
