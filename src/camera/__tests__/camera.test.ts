@@ -83,6 +83,8 @@ describe('torch errors (only the torch command itself; A13 10/12 "the torch neve
   test('a torch command dropped while the session is not running is not a failure', () => {
     expect(isTorchNotApplied('androidx.camera.core.CameraControl$OperationCanceledException: Camera is not active.')).toBe(true);
     expect(isTorchNotApplied('Cancelled by another enableTorch()')).toBe(true);
+    // CameraX supersedes an older torch request when a newer one arrives (seen on the A13, 10/12).
+    expect(isTorchNotApplied('mq: There is a new enableTorch being set')).toBe(true);
     expect(isTorchNotApplied('Torch is not available')).toBe(false);
   });
 });
