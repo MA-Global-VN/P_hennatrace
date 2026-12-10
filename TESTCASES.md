@@ -32,7 +32,7 @@ Code app đổi sau bản A13 kiểm cuối 64ba729: S-05/S-06 "Couldn't open th
 ## A. Bản cuối: tự động, cài đặt, manifest, mặc định
 | Mã | Tính năng | Trường hợp (vì sao chọn) | Kết quả mong đợi | Máy | Kết quả |
 |---|---|---|---|---|---|
-| TC-000 | Toàn bộ | `npm run check` (lint --no-cache + tsc + jest) trên ce9ee96 | 0 lỗi lint/tsc, jest xanh (≥ 859) | T | ⬜ |
+| TC-000 | Toàn bộ | `npm run check` (lint --no-cache + tsc + jest) trên ce9ee96 | 0 lỗi lint/tsc, jest xanh (≥ 859) | T | ✅ 10/12 ce9ee96: lint --no-cache 0, tsc 0, jest 68 bộ / 859 xanh (2 skip có sẵn), 85 s |
 | TC-002 | Cài đè | Bản cũ đang có dữ liệu (AVD30: bản Bước 3; A13: 64ba729) → `install -r` bản cuối | Giữ nguyên kết quả, ảnh/video, My designs, ♡, cài đặt, trạng thái overlay; không vào Onboarding; 0 crash | AVD30, A13 | ⬜ |
 | TC-003 | Quyền | `aapt dump permissions` APK + `dumpsys package` | Chỉ CAMERA (+ quyền thư viện tự thêm vô hại); **không** INTERNET, RECORD_AUDIO, READ_MEDIA_*, READ/MANAGE_EXTERNAL_STORAGE | AVD30 | ⬜ |
 | TC-004 | Manifest | `dumpsys package`: allowBackup, debuggable, versionName/Code, targetSdk, `screenOrientation` | allowBackup=false, không DEBUGGABLE, 1.0.0 (1), dọc | AVD30 | ⬜ |
