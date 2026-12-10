@@ -55,6 +55,7 @@ import { CaptureRow, FocusMark, LockLayer, OpacitySlider, Palette, PausedBanner,
 import { setLastTraceMode } from './session';
 import { traceLog } from './traceLog';
 import { designSource, useTraceDesign } from './useTraceDesign';
+import { timelapseThumbFrame } from './timelapseThumb';
 import { useRememberedOverlay } from './useRememberedOverlay';
 
 type Dialog = null | 'storage' | 'leave' | 'cancelMaking' | 'discardFailed' | 'limit';
@@ -345,7 +346,7 @@ export function TraceScreen() {
       const dir = new Directory(Paths.cache, 'timelapse-out');
       if (!dir.exists) dir.create({ intermediates: true, idempotent: true });
       const p = `${plain(dir.uri).replace(/\/$/, '')}/thumb-${Date.now()}.jpg`;
-      await camera.current?.takeFrame({ path: p, longSide: 512 });
+      await camera.current?.takeFrame(timelapseThumbFrame(p, settings.includeDesignInTimelapse, burnIn()));
       thumbRef.current = p;
     } catch {
       thumbRef.current = null;
