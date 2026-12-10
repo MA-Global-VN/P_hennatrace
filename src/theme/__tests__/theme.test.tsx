@@ -97,7 +97,7 @@ describe('splash', () => {
     hideSplash();
     hideSplash();
     expect(mockSplash).toEqual({ prevent: 1, hide: 1 });
-    expect(mockSplashOptions).toEqual([{ duration: 200, fade: true }]);
+    expect(mockSplashOptions).toEqual([{ duration: 0, fade: false }]);
   });
 
   it('first content hides the splash at once (no frame wait), once', () => {
