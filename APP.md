@@ -40,7 +40,7 @@
 - `patches/` vá expo + expo-modules-core (S-07 phục hồi ảnh khi Android tắt app) — kiểm lại khi nâng Expo; dựng với "-Pkotlin.incremental=false" sau khi sửa Kotlin trong node_modules.
 - Route `app/dev/*` chỉ khi __DEV__/EXPO_PUBLIC_DEV_BENCH; guard Stack.Protected redirectTo /onboarding.
 - Thư mục chính `apps/A002-henna` đứng trên nhánh `dev` (Phương xem bằng SourceTree, 10/12); worktree integ để detached, điều phối push `HEAD:dev`. Dựng xong luôn trả `git checkout dev && git pull --ff-only origin dev`.
-- Khoá upload Android: Phương tạo 10/12 tại `C:\Users\Admin\keys\hennatrace-upload.jks`, alias `hennatrace-upload` (mật khẩu Phương giữ, KHÔNG vào repo).
+- Khoá upload Android: Phương tạo 10/12 tại `D:\Keys\hennatrace-upload.jks`, alias `hennatrace-upload` (mật khẩu Phương giữ, KHÔNG vào repo).
 - Dựng bản bench (EXPO_PUBLIC_DEV_BENCH/PERF_MARKS) để lại bundle bench ở `android/app/build/generated/assets` — bản thường/store phải xoá thư mục đó trước (Gradle không thấy biến đổi).
 - useFocusEffect cleanup phải deps ổn định (lỗi đèn tắt sau 50 ms).
 - iOS QA chạy ở repo cá nhân `phamphuongphuongnd/A002-qa-ios` (nhánh `qa-ios/<làn>`), KHÔNG ở repo tổ chức; ảnh Maestro 2.x phải dùng `--test-output-dir`.
