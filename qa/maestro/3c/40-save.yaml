@@ -25,8 +25,10 @@ name: 3c-results-save
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: s08-b-calendar-save
+# Close the in-app calendar by picking a day (it has no "Today" button: the open calendar hid Save — dev run
+# 48475720535 40-save). Ids are day-YYYY-MM-DD; the first one is the 1st of this month.
 - tapOn:
-    text: "Today"
+    id: "day-.*"
     optional: true
 - waitForAnimationToEnd:
     timeout: 3000
