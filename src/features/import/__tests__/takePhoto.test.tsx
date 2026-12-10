@@ -4,6 +4,7 @@
  */
 import 'react-native-gesture-handler/jestSetup';
 
+import { Image } from 'expo-image';
 import { act } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { createRoot, type TestInstance } from 'test-renderer';
@@ -12,8 +13,9 @@ import { ThemeProvider } from '@/theme';
 
 import { ImportScreen } from '../ImportScreen';
 
+const mockRouter = { back: jest.fn(), replace: jest.fn(), push: jest.fn(), canGoBack: jest.fn(() => true) };
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ back: jest.fn(), replace: jest.fn(), push: jest.fn() }),
+  useRouter: () => mockRouter,
   usePreventRemove: jest.fn(),
 }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 24, bottom: 16, left: 0, right: 0 }) }));
@@ -150,4 +152,67 @@ test('photo that cannot be normalised: back to Choose with the error', async () 
   await act(async () => {});
   expect(texts(root)).toContain('Couldn’t open this image');
   expect(showing(root, 'file:///cam/p.jpg')).toBe(false);
+});
+
+describe('memory before the system camera, Back inside S-07', () => {
+  const order: string[] = [];
+  beforeEach(() => {
+    order.length = 0;
+    jest.spyOn(Image, 'clearMemoryCache').mockImplementation(async () => {
+      order.push('clear');
+      return true;
+    });
+    mockRouter.back.mockClear();
+    mockRouter.replace.mockClear();
+    mockRouter.canGoBack.mockReturnValue(true);
+    mockPerm.granted = true;
+    mockManip.mockReturnValue({ renderAsync: () => new Promise(() => {}) });
+  });
+
+  test('image caches are cleared before the camera opens', async () => {
+    mockRequest.mockResolvedValueOnce({ granted: true, canAskAgain: true });
+    mockLaunch.mockImplementationOnce(async () => {
+      order.push('camera');
+      return { canceled: true, assets: null };
+    });
+    const root = await open();
+    await press(takeButton(root));
+    expect(order).toEqual(['clear', 'camera']);
+  });
+
+  test('Back on Crop asks, then goes to Choose — S-07 stays open', async () => {
+    mockRequest.mockResolvedValueOnce({ granted: true, canAskAgain: true });
+    mockLaunch.mockResolvedValueOnce(photo as never);
+    const root = await open();
+    await press(takeButton(root));
+    expect(texts(root)).toContain('Next');
+    await press(button(root, 'Back'));
+    expect(texts(root)).toContain('Discard this image?');
+    await press(button(root, 'Discard'));
+    expect(texts(root)).toContain('Take a photo');
+    expect(showing(root, 'file:///cam/p.jpg')).toBe(false);
+    expect(mockRouter.back).not.toHaveBeenCalled();
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+  });
+
+  test('Keep editing leaves the photo in Crop', async () => {
+    mockRequest.mockResolvedValueOnce({ granted: true, canAskAgain: true });
+    mockLaunch.mockResolvedValueOnce(photo as never);
+    const root = await open();
+    await press(takeButton(root));
+    await press(button(root, 'Back'));
+    await press(button(root, 'Keep editing'));
+    expect(texts(root)).not.toContain('Discard this image?');
+    expect(showing(root, 'file:///cam/p.jpg')).toBe(true);
+  });
+
+  test('Back on Choose leaves S-07; if it is the only screen, to Library (never out of the app)', async () => {
+    const root = await open();
+    await press(button(root, 'Back'));
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    mockRouter.canGoBack.mockReturnValue(false);
+    await press(button(root, 'Back'));
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    expect(mockRouter.replace).toHaveBeenCalledWith('/');
+  });
 });

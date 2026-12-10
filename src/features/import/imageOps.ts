@@ -3,13 +3,15 @@
  * iOS PHPicker), the camera ("Take a photo", camera permission asked here), and expo-image-manipulator for
  * shrink ≤ 2,048 px, rotate 90° and crop. Every result is a JPEG in the cache.
  */
+import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { Platform } from 'react-native';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 
 import { MAX_IMAGE_EDGE } from '@/domain/userDesigns';
+import { clearArtCache } from '@/features/browse/art';
 
-import { shrinkTo } from './crop';
+import { fastDecodeBound, shrinkTo } from './crop';
 
 export interface Picked {
   uri: string;
@@ -40,7 +42,9 @@ async function save(ctx: ReturnType<typeof ImageManipulator.manipulate>): Promis
  * (emulator: +400 MB PSS peak before, see the 3D report).
  */
 export async function normalize(a: { uri: string; width?: number; height?: number }): Promise<Picked> {
-  const out = await save(ImageManipulator.manipulate(a.uri, { maxWidth: MAX_IMAGE_EDGE, maxHeight: MAX_IMAGE_EDGE }));
+  // Known size: decode at an exact power-of-two reduction (50 MP camera photo: 1/4 instead of 1/2 + resample).
+  const bound = a.width && a.height ? fastDecodeBound(a.width, a.height, MAX_IMAGE_EDGE) : MAX_IMAGE_EDGE;
+  const out = await save(bound ? ImageManipulator.manipulate(a.uri, { maxWidth: bound, maxHeight: bound }) : ImageManipulator.manipulate(a.uri));
   const again = shrinkTo(out.width, out.height, MAX_IMAGE_EDGE);
   if (!again) return out;
   return save(ImageManipulator.manipulate(out.uri).resize(again));
@@ -98,10 +102,25 @@ export async function cameraNeedsExplain(): Promise<boolean> {
   }
 }
 
+/**
+ * The system camera app is big: on a 3 GB phone Android stops Henna while it is open (LOW_MEMORY; the photo then
+ * comes back through the restart path, seconds later). Drop what can be rebuilt first: decoded images held by
+ * expo-image, parsed pattern drawings not on screen (S-07 itself has dropped its line-art source by then).
+ */
+export async function freeMemoryForCamera(): Promise<void> {
+  clearArtCache();
+  try {
+    await Image.clearMemoryCache();
+  } catch {
+    // nothing cached / not available: carry on to the camera
+  }
+}
+
 export async function takePhoto(): Promise<PickOutcome> {
   try {
     const p = await ImagePicker.requestCameraPermissionsAsync();
     if (!p.granted) return { ok: false, reason: 'denied' };
+    await freeMemoryForCamera();
     return await fromResult(await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 1, allowsEditing: false, exif: false }));
   } catch {
     return { ok: false, reason: 'unreadable' };

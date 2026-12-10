@@ -2,13 +2,15 @@
  * S-07 Import your image (product.md §3.9 / §5 S-07, mockup `screens.import`), three steps in one screen:
  * 1 Choose (system photo picker — no permission — or "Take a photo"), 2 Crop (Free / Square / 3:4, Rotate, Next),
  * 3 Make lines (preview, Detail 1–10, Invert, Keep photo, name "My design N", Save / Save & trace → S-05 On paper).
- * Too small (< 300 px) / unreadable images say so; leaving from step 2–3 asks "Discard this image?".
+ * Too small (< 300 px) / unreadable images say so. Back steps back inside S-07: Make lines → Crop, Crop → "Discard this
+ * image?" → Choose; from Choose it leaves (to Library when S-07 is the only screen — after Android restarted the app for
+ * the camera's photo, leaving the app would show the camera again). Leaving from step 2–3 any other way asks too.
  * The line-art core is 2D's `src/lineart` (through ./lineArt.ts).
  */
 import { Image } from 'expo-image';
 import { useRouter, type Href } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, BackHandler, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DETAIL_DEFAULT, imageSizeProblem, MAX_DESIGN_NAME_LENGTH, validateDesignName } from '@/domain/userDesigns';
@@ -17,7 +19,7 @@ import { routes } from '@/routes';
 import { appDeps } from '@/services/app';
 import { defaultDesignName, saveImportedDesign } from '@/services/designs';
 import { useTheme, withAlpha } from '@/theme';
-import { Button, ConfirmDialog, IconButton, ListGroup, ListRow, Note, Segmented, TextField, Txt, showToast, useDiscardGuard } from '@/ui';
+import { Button, ConfirmDialog, DiscardDialog, IconButton, ListGroup, ListRow, Note, Segmented, TextField, Txt, showToast, useDiscardGuard } from '@/ui';
 
 import { openAppSettings } from '../results/photosNative';
 import { AppBar, COLUMN_MAX, Page } from '../settings/AppBar';
@@ -46,6 +48,7 @@ export function ImportScreen() {
   const [problem, setProblem] = useState<Problem>(null);
   const [hideCamera, setHideCamera] = useState(false);
   const [explainCamera, setExplainCamera] = useState(false);
+  const [askDiscard, setAskDiscard] = useState(false);
   const [working, setWorking] = useState(false);
   const [ratio, setRatio] = useState<Ratio>('free');
   const [rect, setRect] = useState<Rect | null>(null);
@@ -118,6 +121,7 @@ export function ImportScreen() {
   };
   const onTakePhoto = async () => {
     if (working) return;
+    forgetLineArtSource(); // memory for the camera app (see freeMemoryForCamera)
     if (await cameraNeedsExplain()) setExplainCamera(true);
     else await run(takePhoto);
   };
@@ -204,6 +208,45 @@ export function ImportScreen() {
     }
   };
 
+  // ---------------------------------------------------------------- Back (app bar ← and Android Back)
+  const toChoose = () => {
+    renderSeq.current++;
+    source.current = null;
+    forgetLineArtSource();
+    setAskDiscard(false);
+    setPicked(null);
+    setCropped(null);
+    setPreview(null);
+    setRect(null);
+    setProblem(null);
+    setStep(1);
+  };
+  /** true = handled here; false = let the navigator leave S-07 (it asks first when an image is open). */
+  const stepBack = (): boolean => {
+    if (step === 3) {
+      if (working && saving.current) return true;
+      renderSeq.current++;
+      setPreview(null);
+      setCropped(null);
+      setWorking(false);
+      setStep(2);
+      return true;
+    }
+    if (step === 2) {
+      setAskDiscard(true);
+      return true;
+    }
+    if (router.canGoBack()) return false;
+    router.replace(routes.library());
+    return true;
+  };
+  const latestBack = useRef(stepBack);
+  latestBack.current = stepBack;
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => latestBack.current());
+    return () => sub.remove();
+  }, []);
+
   const title = step === 1 ? t('results:s07.title') : step === 2 ? t('results:s07.cropTitle') : t('results:s07.linesTitle');
   const problemNote = problem ? (
     <Note icon="alert" tone="error">
@@ -219,7 +262,7 @@ export function ImportScreen() {
 
   return (
     <Page>
-      <AppBar title={title} onLeft={() => router.back()} />
+      <AppBar title={title} onLeft={() => stepBack() || router.back()} />
       <Stepper step={step} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.body, { paddingBottom: kbRoom + insets.bottom + 24, gap: space[3] }]}>
@@ -321,6 +364,7 @@ export function ImportScreen() {
         </ScrollView>
       </KeyboardAvoidingView>
       {discard}
+      <DiscardDialog visible={askDiscard} title={t('results:s07.discardTitle')} body={t('results:s07.discardBody')} onKeep={() => setAskDiscard(false)} onDiscard={toChoose} />
       <ConfirmDialog
         visible={explainCamera}
         title={t('results:s07.cameraWhyTitle')}

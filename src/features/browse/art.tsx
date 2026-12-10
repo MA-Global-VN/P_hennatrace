@@ -42,6 +42,11 @@ export function markupAst(key: string, make: () => string): JsxAST | null {
 /** Tests only. */
 export const artCacheSize = () => AST_CACHE.size;
 
+/** Forget the parsed drawings (S-07 before the system camera opens: memory). Cards on screen keep theirs. */
+export function clearArtCache(): void {
+  AST_CACHE.clear();
+}
+
 /**
  * A catalog design, contained in its box (the viewBox keeps its 3:4 or 1:1 shape, centred). `scale` = share of the
  * box the drawing fills (mockup `.ht-thumb .ht-pattern` 84 %).
