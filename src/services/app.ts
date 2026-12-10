@@ -11,9 +11,10 @@ import { countResults, getResult, listResults, listResultsForDesign, usedPersons
 import { getSettings, type AppSettings } from '@/db/repos/settings';
 import type { ResultRow, UserDesignRow } from '@/db/types';
 import { personSuggestions } from '@/domain/results';
+import { perfMark } from '@/perf/marks';
 
-import { recoverInterruptedRestore } from '@/backup/recovery';
-import { expoBackupFiles } from '@/backup/native';
+import { hasRestoreLeftovers, recoverIfLeftovers } from '@/backup/recovery';
+import { documentNames, expoBackupFiles } from '@/backup/native';
 import { cleanupTraceCache } from '@/features/trace/cleanup';
 
 import { cleanUpOnStart } from './housekeeping';
@@ -33,21 +34,34 @@ export const appDeps: AppDeps = {
 
 /**
  * A restore killed half-way is finished or rolled back (src/backup/recovery.ts). app/_layout.tsx: await it after
- * `ensureMigrated()` and before the first screen (it only does work after such a crash; otherwise ~1 ms of checks).
+ * `ensureMigrated()` and before the first screen. Cold start: one listing of the document folder; the recovery code
+ * only runs (and loads) when a restore left its journal / folders there.
  */
 export function runStartupRecovery() {
-  return recoverInterruptedRestore({ db, files: expoBackupFiles });
+  return recoverIfLeftovers({ db, files: expoBackupFiles }, () => hasRestoreLeftovers(documentNames()));
 }
+
+/** Lets the JS thread draw / take a tap between two housekeeping jobs. */
+const breathe = () => new Promise<void>((r) => setTimeout(r, 0));
 
 /**
  * Once the first screen settled (app/_layout.tsx: `afterFirstScreen(() => void runStartupHousekeeping())`):
- * the restore recovery first (a no-op when already done), then orphan frames / files.
+ * the restore recovery first (a no-op when already done), then orphan files, then 3C's cache — one job per turn of
+ * the JS thread, so none of them holds up a tap on the Library. Never throws.
  */
 export async function runStartupHousekeeping(): Promise<void> {
-  await runStartupRecovery();
+  perfMark('housekeeping');
+  await runStartupRecovery().catch(() => {});
+  await breathe();
   cleanUpOnStart(appDeps);
+  await breathe();
   // 3C: timelapse frames / unsaved videos and photos left by a killed app (§3.8) — src/timelapse keeps them in cache/.
-  cleanupTraceCache();
+  try {
+    cleanupTraceCache();
+  } catch {
+    // next start
+  }
+  perfMark('housekept');
 }
 
 // ---------------------------------------------------------------- live hooks
