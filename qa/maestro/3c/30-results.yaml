@@ -13,15 +13,18 @@ name: 3c-results-light
 - tapOn:
     text: "Open"
     optional: true
+    waitToSettleTimeoutMs: 1000
 - waitForAnimationToEnd:
     timeout: 8000
 - takeScreenshot: s08-a-light
 - tapOn:
     id: "occasion-eid"
     optional: true
+    waitToSettleTimeoutMs: 1000
 - tapOn:
     id: "date-field"
     optional: true
+    waitToSettleTimeoutMs: 1000
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: s08-b-calendar-light
@@ -30,6 +33,7 @@ name: 3c-results-light
 - tapOn:
     id: "day-.*"
     optional: true
+    waitToSettleTimeoutMs: 1000
 - waitForAnimationToEnd:
     timeout: 3000
 - retry:  # simctl openurl sometimes times out (NSPOSIX 60) on CI
@@ -39,6 +43,7 @@ name: 3c-results-light
 - tapOn:
     text: "Open"
     optional: true
+    waitToSettleTimeoutMs: 1000
 - waitForAnimationToEnd:
     timeout: 10000
 - takeScreenshot: s09-a-light

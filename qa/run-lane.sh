@@ -1,14 +1,21 @@
 #!/usr/bin/env bash
 # One lane's Maestro flows on its OWN fresh simulator (qa-ios.yml): bash qa/run-lane.sh <lane> <out dir>
-#   env APP (the .app), DEVICE (device type name), FLOW_TIMEOUT (s per flow, default 900).
+#   env APP (the .app), DEVICE (device type name), FLOW_TIMEOUT (s per flow, default 900),
+#   LANE_BUDGET (s for the whole lane, default 4800: no retry starts when less than 300 s are left),
+#   QA_FLOWS (optional, comma list of globs on the flow name without .yaml, e.g. "30-*,40-save": only those flows;
+#   *-setup flows always run, the others need their data).
 #   - simulator created, booted, app installed; optional qa/maestro/<lane>/prepare.sh first (env UDID, BUNDLE, DATA =
 #     the app's data container): seed files…
 #   - flows qa/maestro/<lane>/*.yaml in file-name order; *.dark.yaml in dark appearance, *.xxxl.yaml with the largest
 #     Dynamic Type, others light / large. Each writes <out>/<flow>/ (Maestro 2 puts takeScreenshot files in
 #     --test-output-dir) + its debug output; every PNG is also copied flat to <out>/png/.
+#   - a flow that fails is run ONCE more (output in <out>/<flow>/retry/): passing then → ⚠ "retry passed" (a warning
+#     in summary.txt, the lane stays green); failing again → ❌. The screen at the first failure is kept (FAIL-*).
 #   - optional qa/maestro/<lane>/check.sh last (env UDID, BUNDLE, DATA, OUT): the lane's own checks of what the app wrote.
-#   - <out>/summary.txt: one line. The simulator is deleted afterwards (the next lane starts clean).
-# Exit 1 when a flow / check failed or the app crashed.
+#   - <out>/summary.txt: one line (+ warnings). The simulator is deleted afterwards (the next lane starts clean).
+#   - Maestro's per-flow copy of the whole simulator log (device-simulator.log, 70–240 MB each — A001 r2) is deleted:
+#     FAIL-applog.txt has the app's own lines.
+# Exit 1 when a flow (also on its retry) / check failed or the app crashed.
 # Every step that can hang (boot, prepare.sh, each flow, check.sh) runs capped by run_capped: its own process group,
 # killed whole at the limit. (`perl alarm; exec maestro` only ended the maestro shell script: its java child and the
 # `tee` pipe kept the job until GitHub cancelled it — run 48275818514.)
@@ -52,7 +59,50 @@ run_capped() {
   cat "$log"
   return "$code"
 }
+
+# wanted <flow name>: in QA_FLOWS (or QA_FLOWS empty), or a *-setup flow.
+wanted() {
+  local g IFS=', ' hit=1
+  [ -z "${QA_FLOWS:-}" ] && return 0
+  case "$1" in *-setup|*-setup.*) return 0 ;; esac
+  set -f  # the globs are matched against flow names, never expanded against files
+  for g in $QA_FLOWS; do
+    # shellcheck disable=SC2254
+    case "$1" in $g) hit=0; break ;; esac
+  done
+  set +f
+  return "$hit"
+}
+
+# run_flow <flow file> <name> <out dir>: one Maestro run, capped at FLOW_TIMEOUT s; exit code (142 = timed out).
+run_flow() {
+  local code
+  mkdir -p "$3"
+  run_capped "${FLOW_TIMEOUT:-900}" "$3/maestro.log" maestro --device "$UDID" test --test-output-dir "$3" --debug-output "$3/debug" "$1"
+  code=$?
+  if [ "$code" = "142" ]; then
+    echo "::error::$LANE: maestro flow timed out after ${FLOW_TIMEOUT:-900} s: $2"
+    pkill -f "maestro.*--device $UDID" 2>/dev/null || true
+  fi
+  return "$code"
+}
+
+# fail_capture <out dir> <tag>: what is on screen right now (Maestro's own debug output has the failed step; a timeout
+# has none): picture + the visible texts, small enough for the qa-ios-small artifact, + the app's own log lines.
+fail_capture() {
+  local d="$1" t="$2"
+  xcrun simctl io "$UDID" screenshot "$d/$t-screen.png" >/dev/null 2>&1 || true
+  run_capped 120 "$d/$t-hierarchy.json" maestro --device "$UDID" hierarchy >/dev/null 2>&1 || true
+  python3 -I qa/hierarchy-texts.py "$d/$t-hierarchy.json" > "$d/$t-texts.txt" 2>&1 || true
+  head -40 "$d/$t-texts.txt"
+  # The app's own log lines of the last 3 minutes (JS console + native), small: device-simulator.log is 100+ MB.
+  run_capped 120 "$d/$t-applog.txt" xcrun simctl spawn "$UDID" log show --last 3m --style compact --predicate "process == \"$EXE\"" >/dev/null 2>&1 || true
+  tail -60 "$d/$t-applog.txt"
+}
+
 LANE="$1"; OUT="$2"; DIR="qa/maestro/$LANE"
+T_LANE0=$(date +%s)
+left() { echo $(( ${LANE_BUDGET:-4800} - ($(date +%s) - T_LANE0) )); }
 mkdir -p "$OUT/png"
 BUNDLE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")
 EXE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")
@@ -67,7 +117,7 @@ run_capped 600 "$OUT/boot.log" xcrun simctl bootstatus "$UDID" -b || echo "::war
 run_capped 300 "$OUT/install.log" xcrun simctl install "$UDID" "$APP" || { echo "::error::$LANE: install failed"; xcrun simctl delete "$UDID"; exit 1; }
 DATA=$(xcrun simctl get_app_container "$UDID" "$BUNDLE" data)
 START=$(date +%s)
-FAILS=0
+FAILS=0; RETRIED=0; RAN=0
 if [ -f "$DIR/prepare.sh" ]; then
   # 420 s: record-clip.sh may try 3 recordings + a synthesized clip.
   run_capped 420 "$OUT/prepare.log" env UDID="$UDID" BUNDLE="$BUNDLE" DATA="$DATA" bash "$DIR/prepare.sh"     || { FAILS=$((FAILS+1)); echo "::error::$LANE prepare.sh failed"; }
@@ -76,41 +126,46 @@ if [ -f "$DIR/prepare.sh" ]; then
 fi
 for FLOW in $(ls "$DIR"/*.yaml | sort); do
   NAME=$(basename "$FLOW" .yaml)
+  if ! wanted "$NAME"; then echo "$LANE: $NAME skipped (QA_FLOWS=$QA_FLOWS)"; continue; fi
+  RAN=$((RAN+1))
   case "$NAME" in *.dark) LOOK=dark; SIZE=large ;; *.xxxl) LOOK=light; SIZE=accessibility-extra-extra-extra-large ;; *) LOOK=light; SIZE=large ;; esac
   xcrun simctl ui "$UDID" appearance "$LOOK"; xcrun simctl ui "$UDID" content_size "$SIZE"
-  mkdir -p "$OUT/$NAME"
   echo "::group::$LANE · maestro $NAME ($LOOK, $SIZE)"
   # Each flow is capped (FLOW_TIMEOUT s): a stuck XCTest driver must not hold the macOS runner until the job limit.
-  run_capped "${FLOW_TIMEOUT:-900}" "$OUT/$NAME/maestro.log" maestro --device "$UDID" test --test-output-dir "$OUT/$NAME" --debug-output "$OUT/$NAME/debug" "$FLOW"
+  run_flow "$FLOW" "$NAME" "$OUT/$NAME"
   CODE=$?
   echo "::endgroup::"
-  if [ "$CODE" = "142" ]; then
-    echo "::error::$LANE: maestro flow timed out after ${FLOW_TIMEOUT:-900} s: $NAME"
-    pkill -f "maestro.*--device $UDID" 2>/dev/null || true
+  [ "$CODE" = "0" ] && continue
+  echo "::warning::$LANE: maestro flow failed: $NAME (exit $CODE) — the screen is kept, running it once more"
+  fail_capture "$OUT/$NAME" FAIL
+  if [ "$(left)" -lt 300 ]; then
+    FAILS=$((FAILS+1)); echo "::error::$LANE: maestro flow failed: $NAME (no time left to retry)"
+    continue
   fi
-  if [ "$CODE" != "0" ]; then
-    FAILS=$((FAILS+1)); echo "::error::$LANE: maestro flow failed: $NAME"
-    # What is on screen right now (Maestro's own debug output has the failed step; a timeout has none): picture +
-    # the visible texts, small enough for the qa-ios-small artifact.
-    xcrun simctl io "$UDID" screenshot "$OUT/$NAME/FAIL-screen.png" >/dev/null 2>&1 || true
-    run_capped 120 "$OUT/$NAME/FAIL-hierarchy.json" maestro --device "$UDID" hierarchy >/dev/null 2>&1 || true
-    python3 -I qa/hierarchy-texts.py "$OUT/$NAME/FAIL-hierarchy.json" > "$OUT/$NAME/FAIL-texts.txt" 2>&1 || true
-    head -40 "$OUT/$NAME/FAIL-texts.txt"
-    # The app's own log lines of the last 3 minutes (JS console + native), small: device-simulator.log is 100+ MB.
-    run_capped 120 "$OUT/$NAME/FAIL-applog.txt" xcrun simctl spawn "$UDID" log show --last 3m --style compact       --predicate "process == \"$EXE\"" >/dev/null 2>&1 || true
-    tail -60 "$OUT/$NAME/FAIL-applog.txt"
+  echo "::group::$LANE · maestro $NAME (retry)"
+  run_flow "$FLOW" "$NAME" "$OUT/$NAME/retry"
+  CODE=$?
+  echo "::endgroup::"
+  if [ "$CODE" = "0" ]; then
+    RETRIED=$((RETRIED+1))
+    echo "⚠ retry passed: $NAME (first run failed, see $NAME/FAIL-*)" >> "$OUT/warnings.txt"
+  else
+    FAILS=$((FAILS+1)); echo "::error::$LANE: maestro flow failed twice: $NAME"
+    fail_capture "$OUT/$NAME/retry" FAIL
   fi
 done
 xcrun simctl ui "$UDID" appearance light; xcrun simctl ui "$UDID" content_size large
 if [ -f "$DIR/check.sh" ]; then
-  run_capped 300 "$OUT/check.log" env UDID="$UDID" BUNDLE="$BUNDLE" DATA="$DATA" OUT="$OUT" bash "$DIR/check.sh"     || { FAILS=$((FAILS+1)); echo "::error::$LANE check.sh failed"; }
+  run_capped 300 "$OUT/check.log" env UDID="$UDID" BUNDLE="$BUNDLE" DATA="$DATA" OUT="$OUT" QA_FLOWS="${QA_FLOWS:-}" bash "$DIR/check.sh"     || { FAILS=$((FAILS+1)); echo "::error::$LANE check.sh failed"; }
 fi
+# Maestro's copy of the whole simulator log, per flow (70–240 MB each): never in the artifacts.
+find "$OUT" -name 'device-simulator.log' -delete 2>/dev/null || true
 find "$OUT" -name '*.png' -not -path "$OUT/png/*" -exec cp {} "$OUT/png/" \;
 ls "$OUT/png" > "$OUT/png-list.txt"
 RUNNING=$(xcrun simctl spawn "$UDID" launchctl list | grep -c "UIKitApplication:$BUNDLE")
 CRASHES=$(find ~/Library/Logs/DiagnosticReports -newermt "@$START" \( -name '*.ips' -o -name '*.crash' \) 2>/dev/null | xargs -r grep -l "$BUNDLE" 2>/dev/null | tee "$OUT/crash-reports.txt" | wc -l | tr -d ' ')
 WARNS=$( [ -f "$OUT/warnings.txt" ] && wc -l < "$OUT/warnings.txt" | tr -d ' ' || echo 0)
-echo "$LANE: flows/checks failed $FAILS · app running $RUNNING · crash reports $CRASHES · screenshots $(wc -l < "$OUT/png-list.txt" | tr -d ' ') · warnings $WARNS" | tee "$OUT/summary.txt"
+echo "$LANE: flows run $RAN · failed $FAILS · retry passed $RETRIED · app running $RUNNING · crash reports $CRASHES · screenshots $(wc -l < "$OUT/png-list.txt" | tr -d ' ') · warnings $WARNS" | tee "$OUT/summary.txt"
 [ "$WARNS" != "0" ] && sed "s/^/  warning: /" "$OUT/warnings.txt" | tee -a "$OUT/summary.txt"
 xcrun simctl shutdown "$UDID" || true
 # Maestro's iOS driver runs `xcodebuild test-without-building` for this device on the host: end whatever still names it.

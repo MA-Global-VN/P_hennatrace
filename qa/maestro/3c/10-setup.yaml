@@ -12,6 +12,7 @@ name: 3c-setup
 - tapOn:
     text: "Open"
     optional: true
+    waitToSettleTimeoutMs: 1000
 - waitForAnimationToEnd:
     timeout: 8000
 - extendedWaitUntil:

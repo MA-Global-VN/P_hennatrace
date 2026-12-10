@@ -5,7 +5,7 @@ name: QA iOS
 # Then the lane's Maestro flows, if any: qa/maestro/<lane>/*.yaml (qa/run-lane.sh; screenshots in the artifact under
 # out/<lane>/png).
 # - qa-ios/<lane>: one job — build + smoke + that lane's flows on the same runner.
-# - qa-ios/dev (the merged dev): EVERY qa/maestro/*/ lane IN PARALLEL. Job `build` builds the .app once (+ smoke launch)
+# - qa-ios/dev (the merged dev), or a manual run (workflow_dispatch): EVERY qa/maestro/*/ lane IN PARALLEL. Job `build` builds the .app once (+ smoke launch)
 #   and uploads it (qa-ios-app-<run>); job `lanes` is a matrix over the lane folders (found by `build`), one macOS
 #   runner + one fresh simulator per lane, fail-fast off (a failing lane never stops the others), each with its own
 #   evidence (qa-ios-small-<run>-<lane>, qa-ios-lane-<run>-<lane>); job `summary` (Linux) gathers them into
@@ -15,14 +15,24 @@ name: QA iOS
 # redirect home (src/__tests__/devRoutesGate.test.ts).
 # The simulator has NO camera: S-05 Trace shows "Camera is off" there — camera paths are ⏭ on iOS until a device exists.
 # Manual only: never runs on dev / main pushes.
-# workflow_dispatch needs this file on the default branch (main); until then a run is started by pushing the tested
-# commit to a branch `qa-ios/<lane>` on purpose (git push origin <commit>:refs/heads/qa-ios/<lane>, e.g. qa-ios/2d).
+# A failed flow runs once more on its own (qa/run-lane.sh): passing then = ⚠ "retry passed" in summary.txt, not red.
+# Re-run only what failed — manual run (workflow_dispatch) with inputs `lanes` (e.g. 3c,3d) and `flows` (globs on the
+# flow name, e.g. 30-*,40-save; *-setup flows always run). workflow_dispatch ONLY works once this file is on the
+# default branch `main` (after dev → main): `gh workflow run qa-ios.yml -R <repo> --ref <branch> -f lanes=3c -f flows=40-save`.
+# Until then a run is started by pushing the tested commit to a branch `qa-ios/<lane>` on purpose
+# (git push origin <commit>:refs/heads/qa-ios/<lane>, e.g. qa-ios/dev or qa-ios/2d).
 # Each lane has its own concurrency group, so lanes never cancel each other; a new push on the same lane cancels the old run.
 on:
   push:
     branches: ['qa-ios/**']  # never a plain `qa-ios` branch: git refuses qa-ios/<lane> while it exists
   workflow_dispatch:
     inputs:
+      lanes:
+        description: 'Lanes to run, comma list (qa/maestro/<lane>/, e.g. 3c,3d); empty = every lane'
+        default: ''
+      flows:
+        description: 'Flows to run in those lanes, comma list of globs on the name (e.g. 30-*,40-save); empty = all. *-setup flows always run'
+        default: ''
       runner:
         description: 'macOS runner label'
         default: 'macos-26'
@@ -34,27 +44,42 @@ concurrency:
   group: qa-ios-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  MAESTRO_CLI_NO_ANALYTICS: '1'
+  MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: 'true'
+  # The XCTest driver of a fresh simulator on a busy runner can take minutes to come up (A001: "iOS driver not ready").
+  MAESTRO_DRIVER_STARTUP_TIMEOUT: '480000'
+
 jobs:
   build:
     name: Build simulator app + smoke launch
     runs-on: ${{ inputs.runner || 'macos-26' }}
     timeout-minutes: 100
     outputs:
-      # qa-ios/dev only: the lane folders as a JSON list for the `lanes` matrix, e.g. ["2d","3b","3c","3d"]; else [].
+      # qa-ios/dev / manual run only: the lane folders as a JSON list for the `lanes` matrix, e.g. ["2d","3b","3c","3d"];
+      # else [].
       lanes: ${{ steps.lane.outputs.lanes }}
     steps:
       - uses: actions/checkout@v4
 
       # qa-ios/dev: every qa/maestro/*/ folder with flows → output `lanes` (the `lanes` matrix runs them, not this job).
+      # Manual run: the same, only the lanes named in input `lanes` (unknown names ignored).
       # qa-ios/<lane>: QA_RUN_LANES=<lane> when it has flows → run in this job after the smoke launch.
-      - name: Lane (qa-ios/<lane> → QA_LANE; flows in qa/maestro/<lane>/; dev = every lane, in parallel)
+      - name: Lane (qa-ios/<lane> → QA_LANE; flows in qa/maestro/<lane>/; dev / manual = lanes in parallel)
         id: lane
+        env:
+          LANES_IN: ${{ inputs.lanes }}
         run: |
           LANE="${GITHUB_REF_NAME#qa-ios/}"
           echo "QA_LANE=$LANE" >> "$GITHUB_ENV"
           ALL=$(for d in qa/maestro/*/; do ls "$d"*.yaml >/dev/null 2>&1 && basename "$d"; done | sort)
           LANES=""; JSON='[]'
-          if [ "$LANE" = "dev" ]; then
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            WANT=$(echo "${LANES_IN:-}" | tr ', ' '\n\n' | grep -v '^$' || true)
+            if [ -n "$WANT" ]; then ALL=$(printf '%s\n' $ALL | grep -Fx -f <(printf '%s\n' $WANT) || true); fi
+            JSON=$(printf '%s\n' $ALL | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read().split()))')
+            if [ "$JSON" = "[]" ]; then echo "::error::no lane matches input lanes='$LANES_IN'"; exit 1; fi
+          elif [ "$LANE" = "dev" ]; then
             JSON=$(printf '%s\n' $ALL | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read().split()))')
           elif ls qa/maestro/"$LANE"/*.yaml >/dev/null 2>&1; then
             LANES="$LANE"
@@ -217,8 +242,6 @@ jobs:
 
       - name: Install Maestro 2.12.1
         if: env.QA_RUN_LANES != ''
-        env:
-          MAESTRO_CLI_NO_ANALYTICS: '1'
         run: |
           curl -fsSL -o /tmp/maestro.zip "https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.12.1/maestro.zip"
           unzip -q /tmp/maestro.zip -d "$HOME/maestro-cli"
@@ -226,7 +249,7 @@ jobs:
           echo "$BIN" >> "$GITHUB_PATH"
           "$BIN/maestro" --version
 
-      # qa-ios/<lane> only. qa/run-lane.sh: fresh simulator, prepare.sh, flows in name order with dark / xxxl looks,
+      # qa-ios/<lane> only. qa/run-lane.sh (a failed flow runs once more): fresh simulator, prepare.sh, flows in name order with dark / xxxl looks,
       # check.sh, summary, simulator deleted. Deep links show "Open in “Henna Trace”?" on iOS: a flow taps
       # `text: "Open"` (optional) after each openLink. Every flow is capped at FLOW_TIMEOUT s (process group killed).
       # The job fails when a flow / check failed or the app crashed; the evidence is uploaded either way.
@@ -237,9 +260,8 @@ jobs:
         env:
           DEVICE: ${{ inputs.device || 'iPhone 16' }}
           FLOW_TIMEOUT: '900'
-          MAESTRO_CLI_NO_ANALYTICS: '1'
-          MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: 'true'
-          MAESTRO_DRIVER_STARTUP_TIMEOUT: '480000'
+          # 60 min of the step's 70: no flow retry starts after that.
+          LANE_BUDGET: '3600'
         run: |
           export APP=$(ls -d build/app/*.app | head -1)
           FAILED=""
@@ -273,7 +295,7 @@ jobs:
           retention-days: 7
           overwrite: true
 
-  # qa-ios/dev: one macOS runner per lane, all at once, on the .app the `build` job smoke-tested.
+  # qa-ios/dev / manual run: one macOS runner per lane, all at once, on the .app the `build` job smoke-tested.
   lanes:
     name: Lane ${{ matrix.lane }}
     needs: build
@@ -307,8 +329,6 @@ jobs:
           java-version: '17'
 
       - name: Install Maestro 2.12.1
-        env:
-          MAESTRO_CLI_NO_ANALYTICS: '1'
         run: |
           curl -fsSL -o /tmp/maestro.zip "https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.12.1/maestro.zip"
           unzip -q /tmp/maestro.zip -d "$HOME/maestro-cli"
@@ -317,7 +337,8 @@ jobs:
           "$BIN/maestro" --version
 
       # qa/run-lane.sh as on qa-ios/<lane>: fresh simulator, prepare.sh, flows (each capped at FLOW_TIMEOUT s, process
-      # group killed), check.sh, summary. A missing clip is only a warning in summary.txt.
+      # group killed; a failed one run once more), check.sh, summary. A missing clip / a retry that passed is only a
+      # warning in summary.txt.
       - name: Maestro lane flows
         id: run
         # Below the job limit, so the evidence upload still runs when the lane overruns.
@@ -325,9 +346,10 @@ jobs:
         env:
           DEVICE: ${{ inputs.device || 'iPhone 16' }}
           FLOW_TIMEOUT: '900'
-          MAESTRO_CLI_NO_ANALYTICS: '1'
-          MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: 'true'
-          MAESTRO_DRIVER_STARTUP_TIMEOUT: '480000'
+          # 80 min of the step's 90: no flow retry starts after that.
+          LANE_BUDGET: '4800'
+          # Manual run: only these flows (globs), *-setup flows always (qa/run-lane.sh).
+          QA_FLOWS: ${{ inputs.flows }}
         run: |
           export APP=$(ls -d build/app/*.app | head -1)
           bash qa/run-lane.sh "$LANE" "out/$LANE"
@@ -360,12 +382,12 @@ jobs:
           retention-days: 7
           overwrite: true
 
-  # qa-ios/dev: every lane's summary in one place (Linux, no macOS minutes). Red when the build or any lane failed, or a
+  # qa-ios/dev / manual run: every lane's summary in one place (Linux, no macOS minutes). Red when the build or any lane failed, or a
   # lane left no result (job cancelled / timed out before its evidence step).
   summary:
     name: Summary (all lanes)
     needs: [build, lanes]
-    if: ${{ !cancelled() && github.ref_name == 'qa-ios/dev' }}
+    if: ${{ !cancelled() && (github.ref_name == 'qa-ios/dev' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

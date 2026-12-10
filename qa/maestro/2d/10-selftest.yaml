@@ -18,6 +18,7 @@ name: 2d-selftest
 - tapOn:
     text: "Open"
     optional: true
+    waitToSettleTimeoutMs: 1000
 - extendedWaitUntil:
     visible: "Camera access: .*"
     timeout: 30000
@@ -37,6 +38,7 @@ name: 2d-selftest
 - tapOn:
     text: "Open"
     optional: true
+    waitToSettleTimeoutMs: 1000
 - extendedWaitUntil:
     visible: "No camera on this device.*"
     timeout: 30000
@@ -50,6 +52,7 @@ name: 2d-selftest
 - tapOn:
     text: "Open"
     optional: true
+    waitToSettleTimeoutMs: 1000
 - extendedWaitUntil:
     visible: "2D self-test: (done|failed)"
     timeout: 300000

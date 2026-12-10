@@ -13,15 +13,18 @@ name: 3c-results-save
 - tapOn:
     text: "Open"
     optional: true
+    waitToSettleTimeoutMs: 1000
 - waitForAnimationToEnd:
     timeout: 8000
 - takeScreenshot: s08-a-save
 - tapOn:
     id: "occasion-eid"
     optional: true
+    waitToSettleTimeoutMs: 1000
 - tapOn:
     id: "date-field"
     optional: true
+    waitToSettleTimeoutMs: 1000
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: s08-b-calendar-save
@@ -30,10 +33,12 @@ name: 3c-results-save
 - tapOn:
     id: "day-.*"
     optional: true
+    waitToSettleTimeoutMs: 1000
 - waitForAnimationToEnd:
     timeout: 3000
 - tapOn:
     id: "save-result"
+    waitToSettleTimeoutMs: 1000
 - waitForAnimationToEnd:
     timeout: 6000
 - takeScreenshot: s08-c-saved
@@ -44,14 +49,17 @@ name: 3c-results-save
 - tapOn:
     text: "Open"
     optional: true
+    waitToSettleTimeoutMs: 1000
 - waitForAnimationToEnd:
     timeout: 10000
 - takeScreenshot: s09-a-save
 - tapOn:
     id: "occasion-diwali"
     optional: true
+    waitToSettleTimeoutMs: 1000
 - tapOn:
     id: "timelapse-save"
+    waitToSettleTimeoutMs: 1000
 - waitForAnimationToEnd:
     timeout: 6000
 - retry:  # simctl openurl sometimes times out (NSPOSIX 60) on CI
@@ -61,6 +69,7 @@ name: 3c-results-save
 - tapOn:
     text: "Open"
     optional: true
+    waitToSettleTimeoutMs: 1000
 - waitForAnimationToEnd:
     timeout: 8000
 - takeScreenshot: s11-after-3c-saves
