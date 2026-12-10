@@ -6,7 +6,7 @@
  */
 import { Directory, File, Paths } from 'expo-file-system';
 import { Image } from 'expo-image';
-import { router, useFocusEffect, useIsFocused, useLocalSearchParams, useNavigation, usePreventRemove } from 'expo-router';
+import { router, useIsFocused, useLocalSearchParams, useNavigation, usePreventRemove } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
@@ -57,6 +57,7 @@ import { traceLog } from './traceLog';
 import { designSource, useTraceDesign } from './useTraceDesign';
 import { timelapseThumbFrame } from './timelapseThumb';
 import { useRememberedOverlay } from './useRememberedOverlay';
+import { useOnLeave } from './useOnLeave';
 
 type Dialog = null | 'storage' | 'leave' | 'cancelMaking' | 'discardFailed' | 'limit';
 
@@ -257,16 +258,11 @@ export function TraceScreen() {
   });
 
   // ---------------------------------------------------------------- lifecycle
-  useFocusEffect(
-    useCallback(
-      () => () => {
-        // Leaving the screen: torch off (the camera session stops too), remember the overlay.
-        setTorch(false);
-        overlay.save();
-      },
-      [overlay],
-    ),
-  );
+  // Leaving the screen (only then — not on a re-render): torch off (the camera session stops too), remember the overlay.
+  useOnLeave(() => {
+    setTorch(false);
+    overlay.save();
+  });
 
   const openLogged = useRef(false);
   const shownReady = camStatus === 'running' && design.status === 'ready';
