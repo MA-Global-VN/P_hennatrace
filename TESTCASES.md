@@ -28,6 +28,8 @@ Code app đổi sau bản A13 kiểm cuối 64ba729: S-05/S-06 "Couldn't open th
 - Luồng chính F-01…F-21 (onboarding, Library/lọc/tìm/sort/dịp, S-04, S-05 cử chỉ/độ mờ/màu/Hand⇄Paper/nhớ trạng thái, bước, lưới/lật, ghim/khoá màn, chụp → S-08, timelapse → S-09, Lightbox, Import, Favorites/My designs, My henna/S-12, Settings, sao lưu/khôi phục có mật khẩu, S-15–S-18, Delete all) — máy ảo API 30/37 + A13 Bước 3; jest (snap 92°/95°, chạm đúp, 60 phút tự dừng, ghép lỗi/Cancel, file sao lưu sai/cắt cụt/bản mới hơn) chạy lại trong TC-000.
 - Favorites ♡ đồng bộ S-02/S-04/S-10, rỗng, Rename/Delete My design; S-08 form (lịch, chip, Discard, Retake); S-11 lọc + S-12 sửa/chia sẻ/xoá (máy ảo 3D, đủ luồng).
 
+- Lượt rà 2 (Phương 10/12 "Bước 3 đạt rồi không test lại"): ghép dần 1 & 5 phút, 300 khung, UI p99 31 ms (A13 b178f97) + PSS 25 phút có quay (A13 38d38c3, máy ảo) → bỏ quay 10 phút đo PSS và lượt dùng 40 phút · biên thời gian gồm nửa đêm/sửa ngày/dịp theo ngày (jest e114c66 69 test, chạy lại trong TC-000) · Include design trong ảnh + timelapse, nhịp 0,5 s (A13 b375ba7/f116b39) · quyền camera đủ nhánh (máy ảo a2799cb) · ra nền khi quay → Paused + Resume (máy ảo + A13; cuộc gọi / tắt màn cùng đường vòng đời) · nhớ trạng thái overlay qua thoát–mở (máy ảo 3C) · sao lưu cũ (định dạng 2, jest oldBackup; định dạng 1 chấp nhận không mở).
+
 ---
 ## A. Bản cuối: tự động, cài đặt, manifest, mặc định
 | Mã | Tính năng | Trường hợp (vì sao chọn) | Kết quả mong đợi | Máy | Kết quả |
@@ -43,18 +45,16 @@ Code app đổi sau bản A13 kiểm cuối 64ba729: S-05/S-06 "Couldn't open th
 |---|---|---|---|---|---|
 | TC-010 | F-11 đèn | Bật/tắt đèn ×3 ở S-05, **tiết kiệm pin TẮT rồi BẬT** (code đổi 7283636 "superseded") | Đèn sáng thật mỗi lần bật, không tự tắt sau 50 ms; nút khớp trạng thái; tiết kiệm pin chặn → "Flash isn't available right now", camera vẫn chạy | A13 | ⬜ |
 | TC-011 | F-11 đèn | Đèn bật → Back / Home / chụp sang S-08 / khoá màn | Rời màn → đèn tắt; về S-05 không tự bật lại sai; khoá màn giữ đèn | A13 | ⬜ |
-| TC-012 | F-13 ghép dần | Quay 10 phút nhịp 0,5 s có mẫu, theo dõi PSS mỗi phút → Stop | Stop → S-09 ≤ 1 s; video đủ khung (`mp4info`), mẫu đè đúng; PSS phẳng (không tăng theo phút); UI không giật | A13 | ⬜ |
 | TC-015 | F-13 giết app | `am kill`/force-stop lúc đang quay (MP4 đang ghi dần) và lúc ở S-09 chưa lưu → mở lại | Không kết quả hỏng trong My henna, không file mồ côi `timelapse-tmp`/mp4 dở (`du` thư mục app qua bản debug hoặc dung lượng App info), quay mới được | AVD30 | ⬜ |
 | TC-020 | F-15 lưu nền | Make lines → **Save** → mở ngay thiết kế ở My designs → Trace on hand (trong < 1 s) | S-04b + S-05 hiện nét đúng, không "Couldn't open this design" / ảnh trống do file chưa ghi xong | A13, AVD30 | ⬜ |
 | TC-022 | F-15 lưu nền + giết | Save thiết kế → force-stop trong 0,5 s → mở lại | Thiết kế hoặc có đủ (mở được) hoặc không có; không thẻ hỏng/"failed" mồ côi | AVD30 | ⬜ |
 | TC-024 | F-17 S-12 ảnh | Mở kết quả ảnh (giải mã thu nhỏ) → chụm phóng to 4× → vuốt sang kết quả kề | Ảnh nét khi phóng (đổi sang ảnh đầy đủ), vuốt đúng thứ tự, không nháy ảnh của kết quả khác | AVD30, A13 | ⬜ |
 | TC-025 | Prewarm camera | S-04 → Back (không vào Trace) → mở app Camera của máy; S-04 ở lâu 2 phút | Henna không giữ camera khi không ở S-05 (app Camera mở được); không đèn/LED camera ở S-04 | A13 | ⬜ |
-| TC-027 | Sửa ngày kết quả | S-12 Edit đổi Date / Note → Save (services/results.ts đổi e114c66) | Ngày lưu đúng, nhóm tháng ở S-11 đổi theo, không lùi 1 ngày | AVD30 | ⬜ |
 
 ## C. Camera A13 chưa thử ở Bước 3
 | Mã | Tính năng | Trường hợp | Kết quả mong đợi | Máy | Kết quả |
 |---|---|---|---|---|---|
-| TC-039 | F-11 | Zoom camera 1× / 2× (0.5× nếu có góc rộng), chạm lấy nét, giữ 1 s khoá AE/AF | Nút zoom theo khả năng máy, đổi khung thật; "AE/AF LOCK" | A13 | ⬜ |
+| TC-039 | F-11 | Zoom camera 1× / 2× (0.5× nếu có góc rộng) — chạm lấy nét / khoá AE/AF đã ✅ Bước 3 | Nút zoom theo khả năng máy, đổi khung thật | A13 | ⬜ |
 
 ## D. Case mới / chưa thử ở Bước 3
 | Mã | Tính năng | Trường hợp | Kết quả mong đợi | Máy | Kết quả |
@@ -65,16 +65,12 @@ Code app đổi sau bản A13 kiểm cuối 64ba729: S-05/S-06 "Couldn't open th
 | TC-064 | F-13 khoá khi quay | Đang quay: chạm Hand\|Paper, Lật, Zoom camera; ghim | Mờ + toast "Stop recording to change this"; ghim tự bật | AVD30 | ⬜ |
 | TC-065 | §4 Back khi quay | Back / ← khi đang quay → hộp "Stop recording and leave?" → huỷ → tiếp; lần 2 đồng ý | Huỷ: vẫn quay; đồng ý: rời màn, video theo luật (giữ/bỏ có thông báo), không file mồ côi | AVD30 | ⬜ |
 | TC-066 | §3.8 bộ nhớ < 300 MB | Lấp đầy bộ nhớ máy ảo (`fallocate` trong /sdcard) còn < 300 MB → bấm quay | Hộp "Not enough storage", không bắt đầu; dọn → quay được | AVD30 | ⬜ |
-| TC-070 | F-18 Include design in photos | BẬT → chụp; TẮT → chụp | Ảnh có/không có mẫu đè | AVD30 | ⬜ |
 | TC-071 | F-18 Auto-save to Photos | BẬT → chụp → Save | Ảnh có trong Ảnh máy (MediaStore Pictures), toast "+ and Photos" | AVD30 | ⬜ |
 | TC-072 | F-18 Keep screen on | TẮT, `screen_off_timeout` 15 s, ở S-05 / S-06 | Màn tắt sau 15 s; BẬT → không tắt (`dumpsys power` wake lock) | AVD30 | ⬜ |
-| TC-073 | F-18 Timelapse speed | 2 s → quay 20 s | ~10 khung, nhãn nhịp đúng | AVD30 | ⬜ |
 | TC-074 | F-18 Default line colour | Red → mẫu chưa mở bao giờ ở Hand + Paper; mẫu đã nhớ màu | Mẫu mới Red; mẫu đã nhớ giữ màu riêng | AVD30 | ⬜ |
 | TC-075 | F-18 Default mode / Drawing hand | Đổi Default mode Paper, Drawing hand Left → chỗ dùng (S-04 Drawing on, Save & trace, Trace again) | Dùng đúng mặc định mới; S-04 và Settings đồng bộ | AVD30 | ⬜ |
 | TC-076 | F-18 Shutter sound | TẮT → chụp; BẬT → chụp; đọc `dumpsys audio` (lịch sử player) vì không nghe được | TẮT: không có player âm chụp; BẬT: có | AVD30 | ⬜ |
 | TC-077 | F-03 lọc giữ | Đặt lọc + tìm → đổi tab → force-stop → mở lại | Lọc giữ (§3.2); tìm theo thiết kế app | AVD30 | ⬜ |
-| TC-078 | F-04 dịp theo ngày | Đổi ngày máy ảo: 2027-10-17, 2027-10-20, 2027-07-01, 2029-11-05 (hết bảng) | "Karva Chauth · in 1 day", "Diwali · in 9 days", "Wedding", hết bảng → chỉ tên dịp/mùa cưới, không "in N days" sai | AVD37 | ⬜ |
-| TC-079 | F-12 Date biên | S-08 mở 23:59:30 → lưu sau 00:00 (máy ảo); chọn ngày tương lai | Không chọn quá hôm nay; ngày lưu hợp lý (ghi chú 2C: sheet giữ "hôm nay" cũ) | AVD37 | ⬜ |
 | TC-080 | F-15 ảnh nhỏ | Ảnh 200×150 px | "This image is too small to trace clearly" | AVD30 | ⬜ |
 | TC-081 | F-15 ảnh hỏng | File .jpg cắt cụt / đổi đuôi | "Couldn't open this image", không crash | AVD30 | ⬜ |
 | TC-082 | F-15 ảnh lạ | HEIC, PNG trong suốt, ảnh toàn cảnh 12000×1500, ảnh EXIF xoay 90° | Mở được hoặc báo lỗi đúng; hướng đúng EXIF; không OOM | AVD30 | ⬜ |
@@ -86,19 +82,13 @@ Code app đổi sau bản A13 kiểm cuối 64ba729: S-05/S-06 "Couldn't open th
 ## E. Vùng hay lỗi (quyền, mất dữ liệu, sao lưu, nền↔tiền cảnh, bộ nhớ, xoay/cỡ màn)
 | Mã | Tính năng | Trường hợp | Kết quả mong đợi | Máy | Kết quả |
 |---|---|---|---|---|---|
-| TC-100 | Quyền camera | Từ chối hẳn → "Camera is off" → Open settings → cấp → về app | S-05 có camera ngay, không cần khởi động lại | AVD30 | ⬜ |
 | TC-101 | Quyền camera | Đang ở S-05 (hoặc đang quay) → `pm revoke` CAMERA (Android giết tiến trình) → mở lại | Không mất kết quả cũ; khung tạm dọn; S-05 hỏi quyền lại | AVD30 | ⬜ |
-| TC-103 | Cuộc gọi | Đang quay → `adb emu gsm call` → nghe máy → cúp → về | Tự tạm dừng, banner Resume, video liền | AVD30 | ⬜ |
-| TC-104 | Tắt màn | Đang quay → KEYCODE_SLEEP → WAKEUP (máy ảo, không A13) | Tự tạm dừng; về S-05 có Resume, camera chạy lại | AVD30 | ⬜ |
 | TC-105 | Khởi động + quay sớm | Mở nguội vào S-05 (deep link mẫu) và bấm quay trong ~2 s đầu (ghi chú 2C: dọn khung tạm lúc khởi động có thể xoá khung đang dùng) | Video đủ khung, không lỗi ghép | AVD30 | ⬜ |
 | TC-111 | Sao lưu: hết chỗ | Bộ nhớ máy ảo gần đầy → Back up now; Restore khi gần đầy | "Not enough storage to create the backup"; Restore thất bại **không** mất dữ liệu cũ | AVD30 | ⬜ |
 | TC-112 | Sao lưu: rời màn | Đang sao lưu 43 MB → Back; Home | Back → "Backup in progress"; Home rồi về vẫn chạy / xong | AVD30 | ⬜ |
 | TC-113 | Sao lưu: giết app | Force-stop giữa Back up now → mở lại | Không file .hennabackup dở bị coi là đã xong; "Last backup" không đổi; dữ liệu nguyên | AVD30 | ⬜ |
 | TC-114 | Khôi phục đè (⚠ 3D) | Bộ 7 kết quả khôi phục đè bộ 500 (cùng tên file) ×5 lần; đếm DB vs file | Mỗi lần: đúng 7 kết quả, **đủ 14 file** (3D từng thấy 3/14, chưa tái hiện) | AVD30 | ⬜ |
-| TC-115 | Sao lưu cũ | Bản sao lưu tạo bởi build Bước 3 (38d38c3/e1352f4) → Restore vào bản cuối | Đủ dữ liệu, mặc định khoá mới = hành vi cũ | AVD30 | ⬜ |
 | TC-116 | Delete all lớn | 500 kết quả + video → Delete all; force-stop giữa chừng → mở lại | Xoá hết (không file sót); bị giết → mở lại ở trạng thái nhất quán (hoặc đủ hoặc trống + Onboarding) | AVD30 | ⬜ |
-| TC-117 | Tiến trình bị giết ở S-05 | "Don't keep activities": S-05 kéo mẫu → Home → về | Mẫu đúng chỗ (đã tự lưu), camera chạy | AVD30 | ⬜ |
-| TC-118 | Bộ nhớ | 40 phút dùng xen kẽ (S-05 quay 5 phút, S-07 nhập 48 MP, S-12 vuốt 30 kết quả, Lightbox) — PSS mỗi 5 phút | Không tăng không dừng, 0 OOM/ANR | AVD30 | ⬜ |
 | TC-119 | Màn lớn / xoay | Tablet_API_37 (Android 16+ bỏ khoá dọc ở màn ≥ 600 dp): xoay ngang S-02, S-04, S-05 camera, S-06, S-07 Crop | App dùng được (không cắt/méo mẫu, camera không lệch); ghi lại nếu bị ngang | Tab37 | ⬜ |
 | TC-120 | Màn hẹp + chữ | 320 dp × chữ 200 %: S-05 cột công cụ + thanh dưới + banner "Recording paused"; hộp "Not enough storage"; panel "Couldn't open this design" | Đủ nút, không đè | AVD37 | ⬜ |
 | TC-121 | Đổi chữ khi app mở | Đang ở S-05 / S-08 đổi cỡ chữ 100 → 200 % | Không crash, không mất ảnh S-08, bố cục cập nhật | AVD37 | ⬜ |
