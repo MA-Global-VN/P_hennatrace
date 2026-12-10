@@ -20,6 +20,7 @@ import { HennaTimelapse } from '../../modules/henna-timelapse';
 
 import { classifyCameraError, isBenignCameraError, isTorchError, isTorchNotApplied, retryDelayMs } from './errors';
 import { overlayKey } from './frameOverlay';
+import { prewarmedAt } from './prewarm';
 import { fitLongSide, jpegQuality100, PHOTO_JPEG_QUALITY, PHOTO_MAX_LONG_SIDE } from './size';
 import { neutralZoomFor, zoomPresets, type ZoomPreset } from './zoom';
 
@@ -87,6 +88,9 @@ export type HennaCameraProps = {
 };
 
 const KEEP_AWAKE_TAG = 'henna-camera';
+
+/** Bench builds (EXPO_PUBLIC_DEV_BENCH=1) log where the camera's start time goes: logcat "[camera] open …". */
+const BENCH = __DEV__ || process.env.EXPO_PUBLIC_DEV_BENCH === '1';
 /** Timelapse frames are re-encoded into H.264: 85 is plenty and keeps the JPEG step short. */
 const FRAME_JPEG_QUALITY = 85;
 
@@ -144,6 +148,15 @@ export function HennaCamera({
   ref,
 }: HennaCameraProps) {
   const device = useCameraDevice('back');
+  // Bench timing: mount → device known → camera running (first start of this mount only).
+  const openMarks = useRef<{ mount: number; device: number | null; logged: boolean }>({ mount: 0, device: null, logged: false });
+  useEffect(() => {
+    if (BENCH) openMarks.current.mount = Date.now();
+  }, []);
+  const benchHasDevice = device != null;
+  useEffect(() => {
+    if (BENCH && benchHasDevice && openMarks.current.device == null) openMarks.current.device = Date.now();
+  }, [benchHasDevice]);
   const appActive = useAppActive();
   // Backing off after "camera busy / failed" (errors.ts retryDelayMs): the session is off while resting.
   const [resting, setResting] = useState(false);
@@ -409,6 +422,12 @@ export function HennaCamera({
   const running = useRef(false);
   const [sessionRunning, setSessionRunning] = useState(false);
   const onStarted = useCallback(() => {
+    const m = openMarks.current;
+    if (BENCH && !m.logged) {
+      m.logged = true;
+      const pre = prewarmedAt == null ? 'no' : `${m.mount - prewarmedAt}ms before`;
+      console.log(`[camera] open device +${(m.device ?? m.mount) - m.mount}ms running +${Date.now() - m.mount}ms (prewarm ${pre})`);
+    }
     running.current = true;
     setSessionRunning(true);
     retry.current.attempt = 0;
