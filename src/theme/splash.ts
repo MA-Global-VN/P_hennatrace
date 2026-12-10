@@ -1,5 +1,7 @@
 import * as SplashScreen from 'expo-splash-screen';
 
+import { perfMark } from '@/perf/marks';
+
 /**
  * The native splash (app.json expo-splash-screen: lotus hand on henna #9A4A1C) stays up until the fonts are loaded and
  * the first screen has laid out — no flash of system font or empty window. `keepSplash()` once at module level of
@@ -17,16 +19,20 @@ export function keepSplash(): void {
 export function hideSplash(): void {
   if (hidden) return;
   hidden = true;
+  perfMark('splashHide');
   SplashScreen.hideAsync().catch(() => {});
 }
 
 /**
- * The first screen calls this once its real content is drawn (Library: the grid's first cards; onboarding: its page),
- * so the splash goes straight to content — no empty paper in between. Hidden the frame after.
+ * The first screen calls this once its real content is laid out (Library: FlashList onLoad, itself a frame after the
+ * grid's first layout; onboarding: its page's onLayout), so the splash goes straight to content — no empty paper.
+ * Hidden at once: while the native splash holds the window, a requestAnimationFrame here came 0.6–1.3 s late
+ * (emulator, dev — and A13 release showed the content 1.3–1.6 s later than before).
  */
 export function firstContentShown(): void {
   if (hidden) return;
-  requestAnimationFrame(hideSplash);
+  perfMark('firstContent');
+  hideSplash();
 }
 
 /**
