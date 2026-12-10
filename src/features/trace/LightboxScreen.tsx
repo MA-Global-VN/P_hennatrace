@@ -20,11 +20,11 @@ import { useOverlayGestures } from '@/overlay/useOverlayGestures';
 import { parseDesignRef, routes } from '@/routes';
 import { appDeps, useSettings } from '@/services/app';
 import { markTipSeen } from '@/services/appSettings';
-import { ForcedSystemBars, ThemeProvider, useTheme } from '@/theme';
-import { Button, EmptyState, haptics, Icon, Txt, type IconName } from '@/ui';
+import { ForcedSystemBars, ThemeProvider } from '@/theme';
+import { Button, haptics, Icon, Txt, type IconName } from '@/ui';
 
 import { stepLabelParts } from './model';
-import { TraceMenu, type MenuItem } from './TracePanels';
+import { DesignUnavailable, TraceMenu, type MenuItem } from './TracePanels';
 import { LockLayer, StepRow, TRACE_TEXT_MAX, TraceHint } from './TraceControls';
 import { designSource, useTraceDesign } from './useTraceDesign';
 import { useRememberedOverlay } from './useRememberedOverlay';
@@ -73,7 +73,6 @@ export function LightboxScreen() {
   const params = useLocalSearchParams<{ design?: string }>();
   const ref = parseDesignRef(params.design);
   const settings = useSettings();
-  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const win = useWindowDimensions();
   const navigation = useNavigation();
@@ -146,18 +145,9 @@ export function LightboxScreen() {
     [design, look.stepIndex, look.showAll, look.strokeWidth],
   );
 
-  if (design.status === 'missing') {
-    return (
-      <View style={[styles.root, styles.center, { padding: 24, backgroundColor: colors.paper }]}>
-        <EmptyState
-          icon="alert"
-          title={t('trace:s05.designNotFound')}
-          body={t('trace:s05.designNotFoundBody')}
-          actionLabel={t('trace:s05.goBack')}
-          onAction={() => router.back()}
-        />
-      </View>
-    );
+  // No design to draw (gone, or its image unreadable): say so — never a bare camera / white page (3A, 10/12).
+  if (design.status === 'missing' || design.status === 'failed') {
+    return <DesignUnavailable problem={design.status} onBack={() => router.back()} />;
   }
 
   const labels = stepLabelParts(design.design.stepNames, look.stepIndex);

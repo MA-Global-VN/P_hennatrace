@@ -282,6 +282,25 @@ export function MakingVideo({
   );
 }
 
+/**
+ * S-05 / S-06 without a design to draw: gone ("missing": deleted, bad link) or unreadable ("failed": the My design
+ * image was removed / damaged / Skia could not decode it). Same panel, its own title; Go back.
+ */
+export function DesignUnavailable({ problem, onBack }: { problem: 'missing' | 'failed'; onBack: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <View testID={`design-${problem}`} style={[styles.unavailable, { backgroundColor: colors.paper }]}>
+      <EmptyState
+        icon="alert"
+        title={t(problem === 'failed' ? 'trace:s05.loadFailed' : 'trace:s05.designNotFound')}
+        body={t('trace:s05.designNotFoundBody')}
+        actionLabel={t('trace:s05.goBack')}
+        onAction={onBack}
+      />
+    </View>
+  );
+}
+
 export function MakingFailed({ onRetry, onDiscard }: { onRetry: () => void; onDiscard: () => void }) {
   const { colors } = useTheme();
   return (
@@ -296,6 +315,7 @@ export function MakingFailed({ onRetry, onDiscard }: { onRetry: () => void; onDi
 }
 
 const styles = StyleSheet.create({
+  unavailable: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   tstate: { backgroundColor: '#17110D', zIndex: 8 },
   tstateBody: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32, gap: 10 },
   art: { width: 112, height: 112, borderRadius: 56, backgroundColor: '#2B2019', alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
