@@ -154,7 +154,7 @@ test('camera photo: Crop shows a quick small preview at once — never the 50 MP
   expect(showing(root, PREVIEW)).toBe(true);
   expect(showing(root, 'file:///cam/p.jpg')).toBe(false);
   const preview = mockManip.mock.calls.find((c) => (c[1] as { maxWidth?: number } | undefined)?.maxWidth! <= 1024);
-  expect(preview?.[1]).toEqual({ maxWidth: 999, maxHeight: 999 }); // 4000 / 4 − 1: decoded at 1/4
+  expect(preview?.[1]).toEqual({ maxWidth: 499, maxHeight: 499 }); // 4000 / 8 − 1: decoded at 1/8
 });
 
 test('the sharper ≤ 2,048 px copy replaces the preview once it is ready', async () => {

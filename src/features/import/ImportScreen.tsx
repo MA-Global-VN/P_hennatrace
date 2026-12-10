@@ -13,10 +13,12 @@ import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, BackHandler, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { LINEART_MAX_LONG_SIDE, processSize } from '@/lineart/params';
 import { DETAIL_DEFAULT, imageSizeProblem, MAX_DESIGN_NAME_LENGTH, validateDesignName } from '@/domain/userDesigns';
 import { t } from '@/i18n';
 import { routes } from '@/routes';
 import { appDeps } from '@/services/app';
+import { finishDesignJobs, saveDesignQuickly } from '@/services/designJobs';
 import { defaultDesignName, saveImportedDesign } from '@/services/designs';
 import { useTheme, withAlpha } from '@/theme';
 import { Button, ConfirmDialog, DiscardDialog, IconButton, ListGroup, ListRow, Note, Segmented, TextField, Txt, showToast, useDiscardGuard } from '@/ui';
@@ -27,9 +29,12 @@ import { useAndroidKeyboardRoom } from '../settings/keyboardRoom';
 import { fitRect, initialCrop, RATIOS, toImagePixels, type Ratio, type Rect } from './crop';
 import { cameraNeedsExplain, cameraRefused, chooseFromPhotos, cropTo, pendingPhoto, rotate90, takePhoto, type PickOutcome, type Picked } from './imageOps';
 import { BigChoice, CropFrame, DetailSlider, Stepper } from './ImportParts';
-import { forgetLineArtSource, toLineArt, type LineArtResult } from './lineArt';
+import { drawFullDesign, forgetLineArtSource, toLineArt, type LineArtResult } from './lineArt';
 
 type Problem = 'too_small' | 'unreadable' | null;
+
+/** "Save" → My designs: start the full-size file once the screen change is over. */
+const FULL_SIZE_AFTER_MS = 700;
 
 export function ImportScreen() {
   const router = useRouter();
@@ -62,6 +67,8 @@ export function ImportScreen() {
   const [invert, setInvert] = useState(false);
   const [keepPhoto, setKeepPhoto] = useState(false);
   const [preview, setPreview] = useState<LineArtResult | null>(null);
+  /** Detail / Invert the preview on screen was drawn with ("Save" keeps it only when they are still the chosen ones). */
+  const previewFor = useRef<{ detail: number; invert: boolean } | null>(null);
   const [name, setName] = useState(() => defaultDesignName(appDeps));
   const [nameError, setNameError] = useState<string | undefined>();
   const [leaveTo, setLeaveTo] = useState<Href | null>(null);
@@ -175,7 +182,10 @@ export function ImportScreen() {
       setStep(3);
       const mine = ++renderSeq.current;
       const first = await toLineArt(out.uri, out, { detail, invert, keepPhoto, preview: true });
-      if (mine === renderSeq.current) setPreview(first);
+      if (mine === renderSeq.current) {
+        previewFor.current = { detail, invert };
+        setPreview(first);
+      }
     } catch {
       setProblem('unreadable');
     }
@@ -188,9 +198,13 @@ export function ImportScreen() {
     const mine = ++renderSeq.current;
     setWorking(true);
     try {
-      const next = await toLineArt(cropped.uri, cropped, { detail, invert, keepPhoto, ...opts, preview: true });
+      const o = { detail, invert, keepPhoto, ...opts };
+      const next = await toLineArt(cropped.uri, cropped, { ...o, preview: true });
       // Quick slider moves: only the newest request may show (an older one can finish later).
-      if (mine === renderSeq.current) setPreview(next);
+      if (mine === renderSeq.current) {
+        previewFor.current = { detail: o.detail, invert: o.invert };
+        setPreview(next);
+      }
     } catch {
       setProblem('unreadable');
     }
@@ -203,17 +217,31 @@ export function ImportScreen() {
     if (err) return setNameError(err === 'empty' ? t('results:s07.nameEmpty') : t('results:s07.nameTooLong'));
     saving.current = true;
     setWorking(true);
+    const started = Date.now();
+    // "Save" (lines) leaves at once with the preview on screen as the design's file; its full-size file is drawn
+    // afterwards (services/designJobs.ts). "Save & trace" needs the full one now; Keep photo has nothing to draw.
+    const quick = !trace && !keepPhoto && preview?.mode === 'lines' && previewFor.current?.detail === detail && previewFor.current.invert === invert;
     try {
-      const art = await toLineArt(cropped.uri, cropped, { detail, invert, keepPhoto });
-      const out = await saveImportedDesign(appDeps, { imageUri: art.uri, width: art.width, height: art.height, mode: art.mode, detail, inverted: invert, name });
+      let out;
+      if (quick) {
+        const full = processSize(cropped.width, cropped.height, LINEART_MAX_LONG_SIDE);
+        out = await saveDesignQuickly(appDeps, { previewUri: preview.uri, sourceUri: cropped.uri, width: full.width, height: full.height, detail, inverted: invert, name });
+      } else {
+        const art = await toLineArt(cropped.uri, cropped, { detail, invert, keepPhoto });
+        out = await saveImportedDesign(appDeps, { imageUri: art.uri, width: art.width, height: art.height, mode: art.mode, detail, inverted: invert, name });
+      }
       if (!out.ok) {
         saving.current = false;
         setWorking(false);
         return setNameError(out.error === 'empty' ? t('results:s07.nameEmpty') : t('results:s07.nameTooLong'));
       }
+      console.log(`[design] saved in ${Date.now() - started} ms (${quick ? 'preview; full size next' : 'full size'})`);
       showToast({ message: t('results:s07.saved') });
       setLeaveTo(trace ? routes.trace(`user:${out.id}`, { mode: 'paper' }) : routes.favorites({ segment: 'designs' }));
+      // After My designs has drawn: the full-size file takes the JS thread for a moment.
+      if (quick) setTimeout(() => void finishDesignJobs(appDeps, drawFullDesign), FULL_SIZE_AFTER_MS);
     } catch {
+      previewFor.current = null; // its file may have moved: the next try draws the full size first
       saving.current = false;
       setWorking(false);
       showToast({ message: t('results:s07.saveFailed'), tone: 'error', icon: 'alert' });
