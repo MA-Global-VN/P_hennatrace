@@ -1,6 +1,6 @@
 import { FlashList, type FlashListRef } from '@shopify/flash-list';
 import { router } from 'expo-router';
-import { memo, useCallback, type ReactElement, type ReactNode, type Ref } from 'react';
+import { memo, useCallback, useMemo, type ReactElement, type ReactNode, type Ref } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -164,6 +164,10 @@ export function PatternGrid({
     ),
     [columns, favorites, colors.patternInk, onLoad],
   );
+  // FlashList v2 re-renders a cell only when item / extraData / renderItem change — NOT its index. A design that
+  // moves (sort, filter) kept its old column's padding (API 37 release: rows shifted 10 dp left / right). A new
+  // list → new extraData → every cell re-renders with its index.
+  const extra = useMemo(() => ({ favorites, items }), [favorites, items]);
   return (
     <FlashList
       ref={listRef}
@@ -173,7 +177,7 @@ export function PatternGrid({
       numColumns={columns}
       keyExtractor={keyOf}
       renderItem={render}
-      extraData={favorites}
+      extraData={extra}
       ListHeaderComponent={header}
       ListEmptyComponent={empty}
       ListFooterComponent={footer ?? <View style={{ height: 24 }} />}
