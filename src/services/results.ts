@@ -74,7 +74,11 @@ export async function saveResult(deps: AppDeps, input: SaveResultInput): Promise
 /** S-12 "Edit". */
 export function updateResult(deps: Pick<AppDeps, 'db' | 'clock'>, id: number, draft: ResultDraft): SaveResultOutcome {
   const now = deps.clock.now();
-  const errors = validateResult(draft, localDate(now));
+  // The phone's clock was set back after the save (or a backup from another time zone): the stored day may now be
+  // "tomorrow". Keeping that day is not choosing a future one — editing the note must still work.
+  const stored = getResult(deps.db, id)?.date;
+  const today = localDate(now);
+  const errors = validateResult(draft, stored && draft.date === stored && stored > today ? stored : today);
   if (errors.length) return { ok: false, errors };
   const d = cleanDraft(draft);
   updateResultRow(deps.db, id, { person: d.person, occasion: d.occasion, drawnOn: d.drawnOn, date: d.date, note: d.note, updatedAt: now.toISOString() });
