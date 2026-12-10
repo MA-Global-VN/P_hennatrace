@@ -4,6 +4,7 @@
  * shrink ≤ 2,048 px, rotate 90° and crop. Every result is a JPEG in the cache.
  */
 import * as ImagePicker from 'expo-image-picker';
+import { Platform } from 'react-native';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 
 import { MAX_IMAGE_EDGE } from '@/domain/userDesigns';
@@ -106,9 +107,23 @@ async function readPending(): Promise<PickOutcome | null> {
 
 let startupPending: Promise<PickOutcome | null> | null = null;
 
+/**
+ * On Android the native side hands the image over a moment after start (patched Expo replays the result once its
+ * AppContext exists — patches/expo*.patch): ask a few times, ~2 s in all, before deciding there is none.
+ */
+async function readPendingAtStart(): Promise<PickOutcome | null> {
+  const tries = Platform.OS === 'android' ? 5 : 1;
+  for (let i = 0; i < tries; i++) {
+    if (i > 0) await new Promise((r) => setTimeout(r, 500));
+    const r = await readPending();
+    if (r) return r;
+  }
+  return null;
+}
+
 /** App start: is there an image the picker / camera returned after Android stopped the app? (read once, kept) */
 export async function hasPendingPhoto(): Promise<boolean> {
-  startupPending ??= readPending();
+  startupPending ??= readPendingAtStart();
   return (await startupPending) != null;
 }
 
