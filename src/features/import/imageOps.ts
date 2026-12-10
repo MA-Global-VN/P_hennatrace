@@ -17,7 +17,14 @@ export interface Picked {
   height: number;
 }
 
-export type PickOutcome = { ok: true; image: Picked } | { ok: false; reason: 'cancelled' | 'denied' | 'unreadable' };
+/**
+ * `image` is what S-07 shows at once: the picked / captured file itself (expo-image decodes it downsampled to the
+ * view). `ready` is the ≤ 2,048 px JPEG every later step works on, made meanwhile (a 12–50 MP camera photo took
+ * seconds to normalise on a 3 GB phone before Crop could appear).
+ */
+export type PickOutcome =
+  | { ok: true; image: Picked; ready: Promise<Picked> }
+  | { ok: false; reason: 'cancelled' | 'denied' | 'unreadable' };
 
 const JPEG = { format: SaveFormat.JPEG, compress: 0.92 } as const;
 
@@ -41,8 +48,20 @@ export async function normalize(a: { uri: string; width?: number; height?: numbe
 
 async function fromResult(r: ImagePicker.ImagePickerResult): Promise<PickOutcome> {
   if (r.canceled || !r.assets?.length) return { ok: false, reason: 'cancelled' };
+  const a = r.assets[0]!;
+  const t0 = Date.now();
+  const ready = normalize(a).then((img) => {
+    console.log(`[import] normalised ${a.width}x${a.height} -> ${img.width}x${img.height} in ${Date.now() - t0} ms`);
+    return img;
+  });
+  // Picker sizes already follow the EXIF orientation (as the displayed image does); without them, wait for the JPEG.
+  if (a.width > 0 && a.height > 0) {
+    ready.catch(() => {});
+    return { ok: true, image: { uri: a.uri, width: a.width, height: a.height }, ready };
+  }
   try {
-    return { ok: true, image: await normalize(r.assets[0]!) };
+    const img = await ready;
+    return { ok: true, image: img, ready: Promise.resolve(img) };
   } catch {
     return { ok: false, reason: 'unreadable' };
   }

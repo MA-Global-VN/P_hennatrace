@@ -40,6 +40,8 @@ export function ImportScreen() {
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [picked, setPicked] = useState<Picked | null>(null);
+  /** The normalised (≤ 2,048 px) image behind `picked` — what rotate / crop use. */
+  const source = useRef<Promise<Picked> | null>(null);
   const [cropped, setCropped] = useState<Picked | null>(null);
   const [problem, setProblem] = useState<Problem>(null);
   const [hideCamera, setHideCamera] = useState(false);
@@ -90,6 +92,16 @@ export function ImportScreen() {
     const p = imageSizeProblem(r.image.width, r.image.height);
     setProblem(p);
     if (p) return;
+    // Crop shows the picked file at once; rotate / Next work on the normalised JPEG (`source`), ready meanwhile.
+    const mine = r.ready;
+    source.current = mine;
+    mine.catch(() => {
+      if (source.current !== mine) return;
+      source.current = null;
+      setPicked(null);
+      setStep(1);
+      setProblem('unreadable');
+    });
     setPicked(r.image);
     setRatio('free');
     setRect(null);
@@ -102,6 +114,7 @@ export function ImportScreen() {
     const r = await f();
     setWorking(false);
     accept(r);
+    if (r.ok) console.log(`[import] picker returned, Crop shown (${r.image.width}x${r.image.height})`);
   };
   const onTakePhoto = async () => {
     if (working) return;
@@ -118,7 +131,9 @@ export function ImportScreen() {
     if (!picked || working) return;
     setWorking(true);
     try {
-      setPicked(await rotate90(picked));
+      const turned = await rotate90(await (source.current ?? picked));
+      source.current = Promise.resolve(turned);
+      setPicked(turned);
       setRect(null);
     } catch {
       setProblem('unreadable');
@@ -130,7 +145,9 @@ export function ImportScreen() {
     if (!picked || !area || !crop || working) return;
     setWorking(true);
     try {
-      const out = await cropTo(picked, toImagePixels(crop, area, picked.width, picked.height));
+      // Same aspect ratio as the shown image, so the on-screen rect maps onto it directly.
+      const base = await (source.current ?? picked);
+      const out = await cropTo(base, toImagePixels(crop, area, base.width, base.height));
       const p = imageSizeProblem(out.width, out.height);
       if (p) {
         setProblem(p);
