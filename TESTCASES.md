@@ -8,7 +8,7 @@
 > Android 11, 13 case) · `AVD-B` = Medium_Phone_API_37 (emulator-5560, 1080×2400, Android 17, 13 case) · `AVD-C` = Tablet_API_37
 > (emulator-5554, 2560×1600, 9 case) · `A13` = Galaxy A13 R58TC12SRZW (Android 14, 32-bit, 6 case, chỉ khi điều phối báo "A13 rảnh") ·
 > `iOS` = giả lập CI làn I (5 case, camera ⏭). Mốc thời gian / đổi giờ → **chỉ máy ảo**, không đổi giờ A13.
-> Lỗi: Android `B4-01…`, iOS `B4-80…` (do làn I ghi). TalkBack: bỏ khỏi Bước 4 (Phương 10/12).
+> Lỗi theo làn: AVD-A `B4-01…` · AVD-B `B4-20…` · AVD-C `B4-40…` · A13 `B4-60…` · iOS `B4-80…`. Chỉ phiên AVD-A sửa TESTCASES/BUGS; dữ liệu thử chung: `C:A002-step4-shared`. TalkBack: bỏ khỏi Bước 4 (Phương 10/12).
 
 **Bản thử:** `dev` = `main` **ce9ee96** (đóng Bước 3). Android: APK release x86_64 (máy ảo) + armeabi-v7a (A13) dựng từ ce9ee96, ký debug.
 Code app đổi sau bản A13 kiểm cuối 64ba729: S-05/S-06 "Couldn't open this design" (85e9d22, d4e4a78), đèn "superseded" (7283636),
