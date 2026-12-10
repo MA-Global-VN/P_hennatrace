@@ -2,5 +2,6 @@
 set -e
 mkdir -p "$DATA/Library/Caches/qa"
 cp qa/ios-sample/* "$DATA/Library/Caches/qa/"
-bash qa/record-clip.sh "$UDID" "$DATA/Library/Caches/qa/r2.mp4"
+# Evidence only: a missing clip is a ::warning:: (record-clip.sh), not a failed lane.
+bash qa/record-clip.sh "$UDID" "$DATA/Library/Caches/qa/r2.mp4" || true
 ls -la "$DATA/Library/Caches/qa"

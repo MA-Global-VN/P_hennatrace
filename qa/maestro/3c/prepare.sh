@@ -2,8 +2,9 @@
 # then the flows' __QA__ marker becomes the URL-encoded file:// folder (the data container path is only known here).
 set -e
 Q="$DATA/Library/Caches/qa"; mkdir -p "$Q"
-bash qa/record-clip.sh "$UDID" /tmp/qa3c.mp4
-for L in light dark xxxl save; do cp qa/ios-sample/r1.jpg "$Q/photo-$L.jpg"; cp /tmp/qa3c.mp4 "$Q/video-$L.mp4"; done
+# The clip is evidence only: without one the photo flows still run (record-clip.sh prints the ::warning::).
+bash qa/record-clip.sh "$UDID" /tmp/qa3c.mp4 || true
+for L in light dark xxxl save; do cp qa/ios-sample/r1.jpg "$Q/photo-$L.jpg"; if [ -s /tmp/qa3c.mp4 ]; then cp /tmp/qa3c.mp4 "$Q/video-$L.mp4"; fi; done
 ENC=$(python3 -c "import urllib.parse,sys; print(urllib.parse.quote('file://' + sys.argv[1], safe=''))" "$Q")
 sed -i '' "s|__QA__|$ENC|g" qa/maestro/3c/*.yaml
 ls -la "$Q"
