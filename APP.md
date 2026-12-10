@@ -3,7 +3,7 @@
 > Brief tĩnh của app. **≤ 60 dòng, không ghi lịch sử** (lịch sử ở git + `memory/sessions/`).
 > Tiến độ: `CHECKLIST.md` · Kế hoạch phase + phiên con: `PLAN.md` · Tính năng: `product.md` · Test: `TESTCASES.md` · Lỗi: `BUGS.md`.
 
-**Đang ở:** Bước 3 sắp đóng (10/12) — đã tick F-01…F-21 + lỗi lớn; còn: Take a photo hiện ảnh ≤ 1 s (3D), mở nguội ≤ 2 s (3B, A13 2,2 s), nhãn 0:00, quét chuỗi chưa dịch, gộp main. iOS làn dev qa-ios/dev chạy mỗi lần gộp
+**Đang ở:** Bước 4 (10/12) — viết TESTCASES theo rủi ro rồi chạy (A13 sau khi A001 trả máy, máy ảo trước); iOS làn I chạy song song trên MA-Global-VN/P_hennatrace (Public)
 
 ## Brief
 - **Mã app / thư mục:** `A002-henna` → `apps/A002-henna/` (dùng lại số A002 của A002-vigon đã xoá — Phương cho phép 8/12)
