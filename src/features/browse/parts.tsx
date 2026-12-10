@@ -147,18 +147,22 @@ export function PatternGrid({
   footer?: ReactElement;
   listRef?: Ref<FlashListRef<PatternMeta>>;
   testID?: string;
-  /** The first cards are drawn (Library hides the splash then). */
+  /**
+   * The first cards are on screen (Library hides the splash then): the first cell's layout, or FlashList onLoad —
+   * whichever comes first. onLoad alone waits for every visible cell of FlashList v2's progressive first render
+   * (A13 / API 37 release: content only after the 1.5 s splash fallback). Called more than once; callers ignore repeats.
+   */
   onLoad?: () => void;
 }) {
   const { colors } = useTheme();
   const columns = gridColumns(useWindowDimensions().fontScale);
   const render = useCallback(
     ({ item, index }: { item: PatternMeta; index: number }) => (
-      <View style={cellPadding(index, columns)}>
+      <View style={cellPadding(index, columns)} onLayout={index === 0 ? onLoad : undefined}>
         <CatalogCell p={item} favorite={favorites.has(item.id)} color={colors.patternInk} />
       </View>
     ),
-    [columns, favorites, colors.patternInk],
+    [columns, favorites, colors.patternInk, onLoad],
   );
   return (
     <FlashList
