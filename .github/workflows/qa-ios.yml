@@ -204,6 +204,8 @@ jobs:
       # or the app crashed in any lane; the evidence is uploaded either way.
       - name: Maestro lane flows (qa/maestro/<lane>; dev = every lane)
         if: env.QA_RUN_LANES != ''
+        # Below the job limit, so the evidence upload still runs when the lanes overrun.
+        timeout-minutes: ${{ github.ref_name == 'qa-ios/dev' && 150 || 70 }}
         env:
           DEVICE: ${{ inputs.device || 'iPhone 16' }}
           FLOW_TIMEOUT: '900'

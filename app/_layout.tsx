@@ -120,7 +120,9 @@ function RootStack() {
         headerShadowVisible: false,
       }}
     >
-      <Stack.Protected guard={onboarded}>
+      {/* Not onboarded: a protected route (the (tabs) anchor at first open, a deep link) goes to S-01 — named here, not
+          left to "the first route available", which became app/dev/qa3c once QA routes existed (iOS QA run 48275818514). */}
+      <Stack.Protected guard={onboarded} redirectTo="/onboarding">
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen
           name="filters"
