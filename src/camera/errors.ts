@@ -28,7 +28,7 @@ export function isTorchError(message: string): boolean {
 
 /** Torch command dropped because the session isn't running (yet / any more) — re-applied when it starts. */
 export function isTorchNotApplied(message: string): boolean {
-  return /OperationCanceledException|Camera is not active|Cancelled by another|not yet ready|camera is closed/i.test(message);
+  return /OperationCanceledException|Camera is not active|Cancelled by another|not yet ready|camera is closed|new enableTorch being set/i.test(message);
 }
 
 /** Errors that don't mean the camera failed (operation cancelled because the session isn't running yet / anymore). */
