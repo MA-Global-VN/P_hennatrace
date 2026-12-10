@@ -16,18 +16,20 @@ name: 3d-actions
     optional: true
 - waitForAnimationToEnd:
     timeout: 8000
+# Add-only Photos access is granted in prepare.sh (simctl privacy … photos-add), so normally no alert; the alert
+# wait + tap stay as a fallback. The button by testID (its label turns "Saved ✓").
 - tapOn:
-    text: "Save to Photos"
+    id: "save-photos"
 # The add-only alert can come a few seconds after the tap (an optional tap does not wait for it): wait for the alert
 # or the result first. Toasts: "Saved to Photos" / "Can't save…" (both end the wait; the next step tells which).
 - extendedWaitUntil:
-    visible: "Allow.*|Saved.*|.*Photos.*"
+    visible: "Allow.*|.*Saved.*|Can.t save.*"
     timeout: 20000
 - tapOn:
     text: "Allow.*"
     optional: true
 - extendedWaitUntil:
-    visible: "Saved.*"
+    visible: ".*Saved.*"
     timeout: 15000
 - takeScreenshot: a1-s12-saved-to-photos
 # S-12 Share (action row) → system share sheet.
@@ -69,18 +71,33 @@ name: 3d-actions
 - waitForAnimationToEnd:
     timeout: 15000
 - takeScreenshot: a3-s07-after-pick
+# iOS 26 PHPicker runs out of process: the coordinate tap does not always pick (run 48474091149: the picker still
+# up, covering S-14). Close it if it is still there so the next screens are reachable.
+- tapOn:
+    text: "Cancel"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
 # S-14 Back up now → sheet → Save to a folder (Files picker) → Cancel; then Share… → share sheet → close → Did you save? → Yes.
 # simctl openurl sometimes times out (NSPOSIX 60) on CI: retry.
 - retry:
     maxRetries: 2
     commands:
-      - openLink: hennatrace://settings/backup
+      # simctl can time out (NSPOSIX 60) although the app did open the link (run 48483348508): tolerate it and wait
+      # for the screen below instead.
+      - openLink:
+          link: hennatrace://settings/backup
+          optional: true
 - tapOn:
     text: "Open"
     optional: true
 - tapOn:
     text: "Discard"
     optional: true
+- extendedWaitUntil:
+    visible:
+      id: "back-up-now"
+    timeout: 30000
 - waitForAnimationToEnd:
     timeout: 8000
 - tapOn:
@@ -90,6 +107,12 @@ name: 3d-actions
 - takeScreenshot: a4-s14-sheet
 - tapOn:
     id: "to-folder"
+# The backup file is built first ("Backing up… 35%"), then the Files folder picker opens: on the CI simulator that took
+# minutes (run 48488184410: still "Backing up… 35%" when the flow went on). Wait for the picker's Cancel.
+- extendedWaitUntil:
+    visible: "Cancel"
+    timeout: 240000
+    optional: true
 - waitForAnimationToEnd:
     timeout: 10000
 - takeScreenshot: a5-s14-files-picker
@@ -99,6 +122,11 @@ name: 3d-actions
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: a6-s14-after-cancel
+# Back on S-14 with the button again (fails here with the screen in the evidence if the backup never finished).
+- extendedWaitUntil:
+    visible:
+      id: "back-up-now"
+    timeout: 60000
 - tapOn:
     id: "back-up-now"
 - tapOn:
