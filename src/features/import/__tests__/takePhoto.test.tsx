@@ -5,6 +5,7 @@
 import 'react-native-gesture-handler/jestSetup';
 
 import { act } from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { createRoot, type TestInstance } from 'test-renderer';
 
 import { ThemeProvider } from '@/theme';
@@ -31,7 +32,8 @@ jest.mock('expo-image-picker', () => ({
   launchImageLibraryAsync: jest.fn(),
   getPendingResultAsync: async () => null,
 }));
-jest.mock('expo-image-manipulator', () => ({ ImageManipulator: { manipulate: jest.fn() }, SaveFormat: { JPEG: 'jpeg' } }));
+const mockManip = jest.fn();
+jest.mock('expo-image-manipulator', () => ({ ImageManipulator: { manipulate: (...a: unknown[]) => mockManip(...a) }, SaveFormat: { JPEG: 'jpeg' } }));
 const mockToast = jest.fn();
 jest.mock('@/ui/Toast', () => ({ ...jest.requireActual('@/ui/Toast'), showToast: (o: unknown) => mockToast(o) }));
 
@@ -39,9 +41,11 @@ async function open() {
   const root = createRoot();
   await act(async () => {
     root.render(
-      <ThemeProvider mode="light">
-        <ImportScreen />
-      </ThemeProvider>,
+      <GestureHandlerRootView>
+        <ThemeProvider mode="light">
+          <ImportScreen />
+        </ThemeProvider>
+      </GestureHandlerRootView>,
     );
   });
   return root.container;
@@ -116,4 +120,34 @@ test('refused for good before opening S-07: only "Choose from photos" is shown',
   Object.assign(mockPerm, { granted: false, canAskAgain: false });
   const root = await open();
   expect(takeButton(root)).toBeUndefined();
+});
+
+const showing = (root: TestInstance, uri: string) =>
+  root.queryAll((n) => Array.isArray(n.props.source) && n.props.source.some((x: { uri?: string }) => x?.uri === uri)).length > 0;
+
+const photo = { canceled: false, assets: [{ uri: 'file:///cam/p.jpg', width: 3000, height: 4000 }] };
+
+test('camera photo: Crop shows it at once, before the ≤ 2,048 px copy is ready', async () => {
+  mockPerm.granted = true;
+  mockRequest.mockResolvedValueOnce({ granted: true, canAskAgain: true });
+  mockLaunch.mockResolvedValueOnce(photo as never);
+  mockManip.mockReturnValue({ renderAsync: () => new Promise(() => {}) }); // normalising never finishes here
+  const root = await open();
+  await press(takeButton(root));
+  expect(texts(root)).toContain('Next');
+  expect(showing(root, 'file:///cam/p.jpg')).toBe(true);
+});
+
+test('photo that cannot be normalised: back to Choose with the error', async () => {
+  mockPerm.granted = true;
+  mockRequest.mockResolvedValueOnce({ granted: true, canAskAgain: true });
+  mockLaunch.mockResolvedValueOnce(photo as never);
+  mockManip.mockImplementation(() => {
+    throw new Error('bad file');
+  });
+  const root = await open();
+  await press(takeButton(root));
+  await act(async () => {});
+  expect(texts(root)).toContain('Couldn’t open this image');
+  expect(showing(root, 'file:///cam/p.jpg')).toBe(false);
 });

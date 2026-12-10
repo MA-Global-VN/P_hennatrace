@@ -38,7 +38,10 @@ beforeEach(async () => {
 test('start-up read keeps the image for S-07; the picker is asked only once', async () => {
   mockPending.mockResolvedValueOnce(photo).mockResolvedValue(null);
   expect(await ops.hasPendingPhoto()).toBe(true);
-  expect(await ops.pendingPhoto()).toEqual({ ok: true, image: { uri: 'file:///cache/norm.jpg', width: 1200, height: 900 } });
+  const got = await ops.pendingPhoto();
+  // Shown at once: the picked file; the normalised JPEG comes with `ready`.
+  expect(got).toMatchObject({ ok: true, image: { uri: 'file:///picker/p.jpg', width: 4000, height: 3000 } });
+  expect(got?.ok && (await got.ready)).toEqual({ uri: 'file:///cache/norm.jpg', width: 1200, height: 900 });
   expect(mockPending).toHaveBeenCalledTimes(1);
   // Taken: a later S-07 finds nothing.
   expect(await ops.pendingPhoto()).toBeNull();
