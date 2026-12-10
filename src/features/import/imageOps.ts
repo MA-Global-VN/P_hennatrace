@@ -20,9 +20,9 @@ export interface Picked {
 }
 
 /**
- * `image` is what S-07 shows at once: the picked / captured file itself (expo-image decodes it downsampled to the
- * view). `ready` is the ≤ 2,048 px JPEG every later step works on, made meanwhile (a 12–50 MP camera photo took
- * seconds to normalise on a 3 GB phone before Crop could appear).
+ * `image` is what S-07 shows at once: for a big photo a ≤ 1,024 px preview (decoded at 1/8 – 1/4: a few hundred ms
+ * where expo-image needed seconds to draw a 50 MP original on the A13), else the file itself. Its width / height are
+ * the picture's own. `ready` is the ≤ 2,048 px JPEG every later step works on, made meanwhile; S-07 shows it once done.
  */
 export type PickOutcome =
   | { ok: true; image: Picked; ready: Promise<Picked> }
@@ -50,10 +50,23 @@ export async function normalize(a: { uri: string; width?: number; height?: numbe
   return save(ImageManipulator.manipulate(out.uri).resize(again));
 }
 
+/** Long side of the quick Crop preview (the crop frame is ~1,000 px wide on a phone). */
+export const PREVIEW_EDGE = 1024;
+
+/** Quick look at a big picture: decoded straight at a power-of-two reduction to ≤ 1,024 px, saved as a light JPEG. */
+async function previewOf(a: { uri: string; width: number; height: number }): Promise<Picked> {
+  const bound = fastDecodeBound(a.width, a.height, PREVIEW_EDGE) ?? PREVIEW_EDGE;
+  const ref = await ImageManipulator.manipulate(a.uri, { maxWidth: bound, maxHeight: bound }).renderAsync();
+  const out = await ref.saveAsync({ format: SaveFormat.JPEG, compress: 0.8 });
+  return { uri: out.uri, width: out.width, height: out.height };
+}
+
 async function fromResult(r: ImagePicker.ImagePickerResult): Promise<PickOutcome> {
   if (r.canceled || !r.assets?.length) return { ok: false, reason: 'cancelled' };
   const a = r.assets[0]!;
   const t0 = Date.now();
+  const big = a.width > 0 && a.height > 0 && Math.max(a.width, a.height) > MAX_IMAGE_EDGE;
+  const preview = big ? previewOf(a) : null;
   const ready = normalize(a).then((img) => {
     console.log(`[import] normalised ${a.width}x${a.height} -> ${img.width}x${img.height} in ${Date.now() - t0} ms`);
     return img;
@@ -61,7 +74,15 @@ async function fromResult(r: ImagePicker.ImagePickerResult): Promise<PickOutcome
   // Picker sizes already follow the EXIF orientation (as the displayed image does); without them, wait for the JPEG.
   if (a.width > 0 && a.height > 0) {
     ready.catch(() => {});
-    return { ok: true, image: { uri: a.uri, width: a.width, height: a.height }, ready };
+    const size = { width: a.width, height: a.height };
+    if (!preview) return { ok: true, image: { uri: a.uri, ...size }, ready };
+    try {
+      const p = await preview;
+      console.log(`[import] preview ${p.width}x${p.height} in ${Date.now() - t0} ms`);
+      return { ok: true, image: { uri: p.uri, ...size }, ready };
+    } catch {
+      // no preview: wait for the normalised JPEG below (never let the 50 MP original reach the screen)
+    }
   }
   try {
     const img = await ready;
