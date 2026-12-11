@@ -89,7 +89,7 @@
 
 ## Bước 5 — Sửa lỗi
 - [ ] Sửa hết BUGS.md (tick trong BUGS.md) — Android trước, iOS sau
-- [ ] Chạy lại toàn bộ test + case từng lỗi → gộp `dev` → `main`
+- [ ] Chạy lại: test tự động cả bộ (jest/lint/tsc) + CHỈ case ❌/⚠ của Bước 4 và màn vừa sửa (case ✅ ổn định bỏ — Phương 11/12) → gộp `dev` → `main`
 
 ## Bước 6 — Kiểm cuối & dựng file cài: Android `.aab` và iPhone `.ipa` làm TÁCH RIÊNG
 **Chung**
