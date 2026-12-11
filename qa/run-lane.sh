@@ -134,6 +134,7 @@ for FLOW in $(ls "$DIR"/*.yaml | sort); do
   if ! wanted "$NAME"; then echo "$LANE: $NAME skipped (QA_FLOWS=$QA_FLOWS)"; continue; fi
   RAN=$((RAN+1))
   # <flow>.pre.sh: set the app's data up for this flow (env UDID, BUNDLE, DATA); a failure fails the flow.
+  DATA=$(xcrun simctl get_app_container "$UDID" "$BUNDLE" data 2>/dev/null || echo "$DATA")
   PRE="$DIR/$NAME.pre.sh"
   if [ -f "$PRE" ]; then
     run_capped 120 "$OUT/$NAME.pre.log" env UDID="$UDID" BUNDLE="$BUNDLE" DATA="$DATA" bash "$PRE" || { FAILS=$((FAILS+1)); echo "::error::$LANE: $NAME.pre.sh failed"; continue; }
@@ -173,6 +174,8 @@ for FLOW in $(ls "$DIR"/*.yaml | sort); do
   fi
 done
 xcrun simctl ui "$UDID" appearance light; xcrun simctl ui "$UDID" content_size large
+# A flow with clearState (2d) reinstalls the app: its data container is a new folder — look it up again.
+DATA=$(xcrun simctl get_app_container "$UDID" "$BUNDLE" data 2>/dev/null || echo "$DATA")
 if [ -f "$DIR/check.sh" ]; then
   run_capped 300 "$OUT/check.log" env UDID="$UDID" BUNDLE="$BUNDLE" DATA="$DATA" OUT="$OUT" QA_FLOWS="${QA_FLOWS:-}" bash "$DIR/check.sh"     || { FAILS=$((FAILS+1)); echo "::error::$LANE check.sh failed"; }
 fi
