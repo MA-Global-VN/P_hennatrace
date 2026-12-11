@@ -89,11 +89,11 @@
 
 ## Bước 5 — Sửa lỗi
 - [ ] Sửa hết BUGS.md (tick trong BUGS.md) — Android trước, iOS sau
-- [ ] Chạy lại toàn bộ test + case từng lỗi → gộp `dev` → `main`
+- [ ] Chạy lại: test tự động cả bộ (jest/lint/tsc) + CHỈ case ❌/⚠ của Bước 4 và màn vừa sửa (case ✅ ổn định bỏ — Phương 11/12) → gộp `dev` → `main`
 
 ## Bước 6 — Kiểm cuối & dựng file cài: Android `.aab` và iPhone `.ipa` làm TÁCH RIÊNG
 **Chung**
-- [ ] Giả lập người dùng thật trên máy (chữ 100 %), xem giao diện từng màn
+- [ ] **6.1** Thử nhanh cơ bản (smoke), 1 lượt, trên **bản cuối đã gộp vào `main`** (Phương 11/12 — các bước trước đã thử hết): Android = release dựng từ `main` trên A13 (chữ 100 %) · iOS = CI trên `main` (qa-ios). Chỉ: cài → mở không crash → Onboarding → Library → mở mẫu → Trace (camera lên, mẫu đè) → chụp → lưu → My henna. Không timelapse / import / Settings / sao lưu / case ✅ cũ. Lỗi mới → BUGS.md
 
 **Android — file `.aab`**
 - [ ] Dọn cờ trace/profiler/log chẩn đoán (`__DEV__`), versionCode/versionName, targetSdk, quyền (CAMERA; không INTERNET / RECORD_AUDIO)
