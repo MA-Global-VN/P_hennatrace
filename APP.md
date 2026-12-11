@@ -3,7 +3,7 @@
 > Brief tĩnh của app. **≤ 60 dòng, không ghi lịch sử** (lịch sử ở git + `memory/sessions/`).
 > Tiến độ: `CHECKLIST.md` · Kế hoạch phase + phiên con: `PLAN.md` · Tính năng: `product.md` · Test: `TESTCASES.md` · Lỗi: `BUGS.md`.
 
-**Đang ở:** Bước 4 (10/12) — viết TESTCASES theo rủi ro rồi chạy (A13 sau khi A001 trả máy, máy ảo trước); iOS làn I chạy song song trên MA-Global-VN/P_hennatrace (Public)
+**Đang ở:** Bước 5 (11/12) — sửa 10 lỗi Bước 4 (BUGS.md: 3C màn ngang/đèn, 3B B4-20 configChanges, 3D B4-21/44/45; B4-01 không sửa); iOS làn I chạy song song (còn 5 case Bước 4). Sau đó chạy lại case lỗi → gộp dev → main → Bước 6
 
 ## Brief
 - **Mã app / thư mục:** `A002-henna` → `apps/A002-henna/` (dùng lại số A002 của A002-vigon đã xoá — Phương cho phép 8/12)
