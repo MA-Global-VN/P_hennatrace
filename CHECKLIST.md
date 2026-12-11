@@ -88,8 +88,8 @@
 - [x] Chạy hết case (4A jest + máy ảo · 4B A13 · iOS CI) → BUGS.md · 11/12: 42/47 case có kết quả (Android xong: AVD-A 13, AVD-B 13, AVD-C 9, A13 7 + jest); 5 case iOS (TC-150/153/155/156/157) do làn I chạy SONG SONG Bước 5 · BUGS.md 11 lỗi (0 🔴, 4 🟠) → Bước 5
 
 ## Bước 5 — Sửa lỗi
-- [ ] Sửa hết BUGS.md (tick trong BUGS.md) — Android trước, iOS sau
-- [ ] Chạy lại: test tự động cả bộ (jest/lint/tsc) + CHỈ case ❌/⚠ của Bước 4 và màn vừa sửa (case ✅ ổn định bỏ — Phương 11/12) → gộp `dev` → `main`
+- [x] Sửa hết BUGS.md (tick trong BUGS.md) — Android trước, iOS sau
+- [x] Chạy lại: test tự động cả bộ (jest/lint/tsc) + CHỈ case ❌/⚠ của Bước 4 và màn vừa sửa (case ✅ ổn định bỏ — Phương 11/12) → gộp `dev` → `main` · 11/12: 11/11 lỗi xong (B4-01 không sửa) · jest 886 xanh · iOS r5 4 làn ✅ · A13 thật: đèn + quay ✅ · dev→main = 6cfa6fd
 
 ## Bước 6 — Kiểm cuối & dựng file cài: Android `.aab` và iPhone `.ipa` làm TÁCH RIÊNG
 **Chung**
