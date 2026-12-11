@@ -17,11 +17,12 @@ if [ "${1:-}" = simctl ] && [ "${2:-}" = openurl ]; then
     kill "$killer" 2>/dev/null
     echo "$(date +%T) openurl ${*:4} try $i exit $code" >> "$LOG"
     [ "$code" -eq 0 ] && exit 0
-    [ "$code" -ne 143 ] && [ "$code" -ne 1 ] && exit "$code"
     sleep 3
   done
-  echo "openurl: still failing after 3 tries (exit $code) — reported as done, the flow checks the screen" >> "$LOG"
-  echo "openurl: still failing after 3 tries (exit $code) — reported as done" >&2
+  echo "openurl: still failing after 3 tries (exit $code)" >> "$LOG"
+  # Only a hang (killed after the cap) counts as done: the flow checks the screen. exit 60 (timed out) too; another error code is passed on.
+  [ "$code" -ne 143 ] && [ "$code" -ne 60 ] && exit "$code"
+  echo "openurl: still hanging after 3 tries — reported as done (exit $code)" >&2
   exit 0
 fi
 exec "$REAL" "$@"

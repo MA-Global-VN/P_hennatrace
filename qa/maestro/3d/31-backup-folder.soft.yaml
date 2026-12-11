@@ -3,7 +3,8 @@ name: 3d-backup-folder
 ---
 # S-14 Back up now → Save to a folder → the Files folder picker → Cancel → S-14 again.
 # SOFT flow (*.soft.yaml, qa/run-lane.sh): a failure is only a warning. On the CI simulator the picker has never shown
-# (runs 48488184410, 48515280981: the screen stays on "Backing up… 35%" for 4+ minutes, no "Cancel" anywhere) — it needs a
+# (runs 48488184410, 48515280981, 48692645546: "Backing up… 35%" is only the placeholder shown while the app waits for
+# Directory.pickDirectoryAsync; no Cancel / picker ever appears) — it needs a
 # real device (Files app). If it passes one day, this flow is a real ✅.
 - launchApp
 - waitForAnimationToEnd:
@@ -37,7 +38,7 @@ name: 3d-backup-folder
     waitToSettleTimeoutMs: 1000
 - extendedWaitUntil:
     visible: "Cancel"
-    timeout: 90000
+    timeout: 45000
 - takeScreenshot: b1-s14-files-picker
 - tapOn:
     text: "Cancel"
