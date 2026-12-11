@@ -9,7 +9,7 @@ import { createRoot, type TestInstance } from 'test-renderer';
 import { ThemeProvider, type Scheme } from '@/theme';
 
 import { CameraStatePanel, CoachMarks, MakingFailed, MakingVideo, SafetyCard } from '../TracePanels';
-import { CaptureRow, LockLayer, Palette, RecPill, RightColumn, StepRow, TopBar } from '../TraceControls';
+import { BANNER_MSG_MIN, CaptureRow, LockLayer, Palette, PausedBanner, RecPill, RightColumn, StepRow, TopBar } from '../TraceControls';
 
 jest.mock('@shopify/react-native-skia', () => ({
   Canvas: ({ children }: { children?: unknown }) => children ?? null,
@@ -158,6 +158,25 @@ describe('S-05 controls', () => {
   it('slow phone: "Capturing every 0.7 s on this phone" under the pill (§3.8)', async () => {
     const root = await render(<RecPill clock="01:00" paused={false} top={80} slowEvery="0.7" />);
     expect(all(root)).toContain('Capturing every 0.7 s on this phone');
+  });
+});
+
+describe('B4-22 "Recording paused" banner', () => {
+  it('keeps room for whole words; Resume wraps under the message when the row is narrow', async () => {
+    mockWin.width = 320;
+    mockWin.fontScale = 2;
+    const onResume = jest.fn();
+    const root = await render(<PausedBanner top={120} onResume={onResume} />);
+    const flat = (s: unknown) => Object.assign({}, ...[s].flat(Infinity as 1).filter(Boolean)) as Record<string, unknown>;
+    expect(flat(byId(root, 'paused-banner').props.style).flexWrap).toBe('wrap');
+    const msg = flat(byId(root, 'paused-banner-msg').props.style);
+    expect(msg.minWidth).toBe(BANNER_MSG_MIN);
+    expect(msg.flexGrow).toBe(1);
+    expect(all(root)).toContain('Recording paused');
+    await press(root, 'banner-resume');
+    expect(onResume).toHaveBeenCalled();
+    mockWin.width = 360;
+    mockWin.fontScale = 1;
   });
 });
 

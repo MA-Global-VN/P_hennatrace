@@ -474,13 +474,20 @@ export function RecPill({ clock, paused, top, slowEvery = null }: { clock: strin
   );
 }
 
+/** Room the "Recording paused" message keeps (icon + "Recording" at the 1.3× text cap) before Resume wraps below. */
+export const BANNER_MSG_MIN = 150;
+
 export function PausedBanner({ top, onResume }: { top: number; onResume: () => void }) {
   return (
     <View testID="paused-banner" style={[styles.banner, { top }]} accessibilityLiveRegion="polite">
-      <Icon name="pause" size={20} color="#2A1A10" />
-      <Txt variant="label" maxFontSizeMultiplier={TRACE_TEXT_MAX} style={{ color: '#2A1A10', flexShrink: 1 }}>
-        {t('trace:s05.paused.banner')}
-      </Txt>
+      {/* B4-22: the message keeps room for whole words; when the row is too narrow (320 dp, big text) Resume wraps
+          under it instead of squeezing it to "Recor|ding p|aused". */}
+      <View testID="paused-banner-msg" style={styles.bannerMsg}>
+        <Icon name="pause" size={20} color="#2A1A10" />
+        <Txt variant="label" maxFontSizeMultiplier={TRACE_TEXT_MAX} style={{ color: '#2A1A10', flexShrink: 1 }}>
+          {t('trace:s05.paused.banner')}
+        </Txt>
+      </View>
       <Pressable testID="banner-resume" onPress={onResume} accessibilityRole="button" style={styles.bannerBtn}>
         <Icon name="play" size={14} color="#FFFFFF" />
         <Txt variant="label" maxFontSizeMultiplier={TRACE_TEXT_MAX} style={{ color: '#FFFFFF' }}>
@@ -667,8 +674,10 @@ const styles = StyleSheet.create({
     left: 12,
     right: 66,
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 10,
+    rowGap: 4,
     backgroundColor: '#FBEBCB',
     borderRadius: 16,
     paddingVertical: 4,
@@ -676,6 +685,7 @@ const styles = StyleSheet.create({
     paddingRight: 4,
     zIndex: 6,
   },
+  bannerMsg: { flexDirection: 'row', alignItems: 'center', gap: 10, flexGrow: 1, flexShrink: 1, minWidth: BANNER_MSG_MIN, paddingVertical: 6 },
   bannerBtn: {
     marginLeft: 'auto',
     minHeight: 48,

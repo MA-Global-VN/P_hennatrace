@@ -1,6 +1,6 @@
 /**
  * Overlay maths for the UI thread. The RULES live in `src/domain/overlay.ts` (lane 2C, single source): scale is
- * relative to the fitted size (1 = 80 % of the view width), clamped 0.2–5; rotation snaps within 4°; the centre
+ * relative to the fitted size (1 = fits in 80 % of the view), clamped 0.2–5; rotation snaps within 4°; the centre
  * stays inside the view. Gesture callbacks run as worklets and cannot call those plain functions, so this file
  * mirrors them as worklets built on the same constants — `__tests__/math.test.ts` checks each mirror against the
  * domain function on many inputs, so the two can't drift apart.
@@ -84,10 +84,13 @@ export function applyPinchRotate(
   );
 }
 
-/** View dp per design unit at `scale` (domain displaySize: fitted width = 80 % of the view width). */
+/** View dp per design unit at `scale` (domain displaySize: at scale 1 the design fits in 80 % of the view's width and height). */
 export function pixelsPerUnit(view: Size, design: Size, scale: number): number {
   'worklet';
-  return design.width > 0 ? (view.width * FIT_WIDTH * scale) / design.width : scale;
+  if (!(design.width > 0)) return scale;
+  const byWidth = (view.width * FIT_WIDTH) / design.width;
+  const byHeight = design.height > 0 && view.height > 0 ? (view.height * FIT_WIDTH) / design.height : byWidth;
+  return Math.min(byWidth, byHeight) * scale;
 }
 
 /** 2D affine [a, b, c, d, e, f]: x' = a·x + c·y + e, y' = b·x + d·y + f. */
