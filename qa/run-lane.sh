@@ -133,6 +133,11 @@ for FLOW in $(ls "$DIR"/*.yaml | sort); do
   NAME=$(basename "$FLOW" .yaml)
   if ! wanted "$NAME"; then echo "$LANE: $NAME skipped (QA_FLOWS=$QA_FLOWS)"; continue; fi
   RAN=$((RAN+1))
+  # <flow>.pre.sh: set the app's data up for this flow (env UDID, BUNDLE, DATA); a failure fails the flow.
+  PRE="$DIR/$NAME.pre.sh"
+  if [ -f "$PRE" ]; then
+    run_capped 120 "$OUT/$NAME.pre.log" env UDID="$UDID" BUNDLE="$BUNDLE" DATA="$DATA" bash "$PRE" || { FAILS=$((FAILS+1)); echo "::error::$LANE: $NAME.pre.sh failed"; continue; }
+  fi
   case "$NAME" in *.dark) LOOK=dark; SIZE=large ;; *.xxxl) LOOK=light; SIZE=accessibility-extra-extra-extra-large ;; *) LOOK=light; SIZE=large ;; esac
   xcrun simctl ui "$UDID" appearance "$LOOK"; xcrun simctl ui "$UDID" content_size "$SIZE"
   echo "::group::$LANE · maestro $NAME ($LOOK, $SIZE)"
