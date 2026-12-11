@@ -13,6 +13,7 @@ import type { DesignRef } from '@/routes';
 import { appDeps } from '@/services/app';
 import { openOverlay, saveOverlay } from '@/services/trace';
 
+import { remapCenter } from './model';
 import { traceLog } from './traceLog';
 
 export type OverlayLook = Omit<OverlayState, keyof OverlayTransform>;
@@ -65,8 +66,18 @@ export function useRememberedOverlay(ref: DesignRef | null, mode: OverlayMode, v
   const transform = useSharedValue<OverlayTransform>(st.t);
   // The view the transform's dp are in (saved as fractions of it); read by the save callbacks, never during render.
   const viewRef = useRef(view);
+  const viewKey = useRef(key);
   useEffect(() => {
+    const prev = viewRef.current;
     viewRef.current = view;
+    // Rotated / resized (B4-42): the centre keeps its place relative to the view, not its old dp (portrait → landscape
+    // left it low and to the left). Not when another (design, mode) just opened: that one starts from the new view.
+    if (viewKey.current === st.key) {
+      const t = transform.get();
+      const next = remapCenter(t, prev, view);
+      if (next !== t) transform.set(next);
+    }
+    viewKey.current = st.key;
   });
   // Hand ⇄ Paper (or the design's step count arrived): open that one (state adjusted during render, React docs).
   let cur = st;

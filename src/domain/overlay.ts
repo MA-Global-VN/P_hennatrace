@@ -87,14 +87,20 @@ export function snapRotation(deg: number): { rotation: number; snapped: boolean 
   return { rotation: r, snapped: false };
 }
 
-/** Width of the design on screen at scale 1 (80 % of the view's width). */
-export function fittedWidth(view: Size): number {
-  return view.width * FIT_WIDTH;
+/**
+ * Width of the design on screen at scale 1: the design fits inside 80 % of the view's width AND height (B4-41, 11/12:
+ * by width only, a landscape tablet drew it taller than the view and cut its top and bottom). Portrait phones are
+ * unchanged for any design no taller than the view's own shape.
+ */
+export function fittedWidth(view: Size, art?: Size): number {
+  const byWidth = view.width * FIT_WIDTH;
+  if (!art || !(art.width > 0) || !(art.height > 0) || !(view.height > 0)) return byWidth;
+  return Math.min(byWidth, (view.height * FIT_WIDTH * art.width) / art.height);
 }
 
 /** Size on screen (dp) of a design with aspect `art` at `scale`. */
 export function displaySize(view: Size, art: Size, scale: number): Size {
-  const w = fittedWidth(view) * scale;
+  const w = fittedWidth(view, art) * scale;
   return { width: w, height: art.width > 0 ? (w * art.height) / art.width : w };
 }
 

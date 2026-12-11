@@ -1,6 +1,7 @@
 /** @jest-environment node */
 import { sha256 } from '@noble/hashes/sha2.js';
 
+import * as dataRepo from '@/db/repos/data';
 import { dumpAll } from '@/db/repos/data';
 import { listResults } from '@/db/repos/results';
 import { DEVICE_LOCAL_SETTINGS, getSettings, updateSettings } from '@/db/repos/settings';
@@ -391,6 +392,34 @@ describe('S-14 actions', () => {
     expect(listResults(dst.deps.db)).toHaveLength(6);
     expect(opened.counts.results).toBe(6);
     expect(await env(dst).actions.pickRestoreFile()).toBeNull();
+  });
+
+  it('B4-44: a restore that fails on a full phone says "not enough storage", not "something went wrong"; nothing changed', async () => {
+    const src = await phoneWithSample();
+    const { file } = await make(src, { password: null, includeVideos: true });
+    const dst = await phoneWithSample();
+    const before = JSON.stringify(dumpAll(dst.deps.db));
+    const code = (p: Promise<unknown>) => p.then(() => 'ok', (e: { code?: string }) => e.code ?? 'other');
+    // the picker's cache copy fails (13 MB free, a bigger backup)
+    dst.deps.files.free = 13 * 1024 * 1024;
+    const copyFails = env(dst, { pickFile: () => Promise.reject(new Error('copy failed')) }).actions;
+    expect(await code(copyFails.pickRestoreFile())).toBe('no_space');
+    // …or says so itself, with room to spare
+    dst.deps.files.free = 10_000 * 1024 * 1024;
+    const enospc = env(dst, { pickFile: () => Promise.reject(new Error('write failed: ENOSPC (No space left on device)')) }).actions;
+    expect(await code(enospc.pickRestoreFile())).toBe('no_space');
+    // other failures with room to spare stay what they are
+    const other = env(dst, { pickFile: () => Promise.reject(new Error('provider gone')) }).actions;
+    expect(await code(other.pickRestoreFile())).toBe('other');
+    // the database full while replacing: no_space (was "corrupt"), old data kept
+    const inputs = memOutputs();
+    inputs.store.set('file:///picked.hennabackup', file);
+    const { actions } = env(dst, { pickFile: async () => ({ uri: 'file:///picked.hennabackup', size: file.length }), openInput: inputs.openInput });
+    const opened = await actions.open((await actions.pickRestoreFile())!, null);
+    const spy = jest.spyOn(dataRepo, 'replaceAllDataJson').mockRejectedValueOnce(new Error('SQLITE_FULL: database or disk is full'));
+    expect(await code(actions.restore(opened))).toBe('no_space');
+    spy.mockRestore();
+    expect(JSON.stringify(dumpAll(dst.deps.db))).toBe(before);
   });
 
   it('a folder write that fails removes the cache file and records nothing', async () => {

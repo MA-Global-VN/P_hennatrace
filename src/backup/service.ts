@@ -12,7 +12,7 @@ import type { AppDb } from '@/db/types';
 import { localDate, localIso } from '@/domain/dates';
 import { BACKUP_ROOTS, RESTORE_JOURNAL, RESTORE_OLD, RESTORE_STAGING, isVideoPath, thumbPathFor } from '@/services/paths';
 
-import { BACKUP_KDF, BackupError, KDF_NONE, newBackupKey, writeHeader, type Rng } from './format';
+import { BACKUP_KDF, BackupError, KDF_NONE, looksLikeNoSpace, newBackupKey, writeHeader, type Rng } from './format';
 import { clampToNow } from './lastBackup';
 import { readBackupStream, readStreamHeader, writeBackupStream, type BackupCounts, type ByteSink, type ByteSource, type Manifest, type OnProgress } from './stream';
 
@@ -69,7 +69,7 @@ export { RESTORE_JOURNAL, RESTORE_OLD, RESTORE_STAGING };
 export const BACKUP_EXTENSION = 'hennabackup';
 export const BACKUP_MIME = 'application/octet-stream';
 /** Room kept free beyond the file itself. */
-const SPACE_MARGIN = 20 * 1024 * 1024;
+export const SPACE_MARGIN = 20 * 1024 * 1024;
 
 /** "HennaTrace-2026-12-08.hennabackup" (phone's local day). */
 export function backupFileName(at: Date): string {
@@ -304,7 +304,8 @@ export async function restoreBackup(deps: BackupDeps, opened: OpenedBackup, onSt
       await replaceAllDataJson(db, opened.data, settingsOf);
     } catch (e) {
       await putBack();
-      throw new BackupError('corrupt', `rows: ${(e as Error)?.message ?? e}`);
+      // a full phone (SQLITE_FULL) is not a damaged file (B4-44)
+      throw new BackupError(looksLikeNoSpace(e) ? 'no_space' : 'corrupt', `rows: ${(e as Error)?.message ?? e}`);
     }
     files.deleteDir(RESTORE_OLD);
     files.deleteDir(RESTORE_STAGING);

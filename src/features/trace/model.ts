@@ -3,7 +3,7 @@
  * __tests__/model.test.ts. The rules themselves (numbers, Back, controls locked while recording) are lane 2C's
  * `src/domain/traceRules` + `src/domain/overlay`; this file only turns them into what the screens show.
  */
-import { LINE_COLORS, STROKE_WIDTH_FACTOR, type LineColor, type OverlayState, type StrokeWidth } from '@/domain/overlay';
+import { LINE_COLORS, STROKE_WIDTH_FACTOR, type LineColor, type OverlayState, type Size, type StrokeWidth } from '@/domain/overlay';
 import { estimateVideoMs, formatRecordingClock } from '@/domain/timelapsePlan';
 import { UNLOCK_HOLD_MS } from '@/domain/traceRules';
 import type { Snapshot } from '@/timelapse/recorder';
@@ -61,6 +61,25 @@ export class HoldToUnlock {
 // ---------------------------------------------------------------- recording (§3.8)
 
 export type RecordingPhase = 'idle' | 'recording' | 'paused' | 'pausedBackground' | 'making' | 'failed' | 'done';
+
+/**
+ * S-08 buttons: 'inline' = scroll after the fields (short screens, big text: a sticky footer would leave the fields no
+ * room); 'footerRow' = sticky footer in ONE row (landscape tablet 1280×800 dp, B4-43: the two-row footer hid the Note
+ * input — now Note and Save are both in view); 'footer' = the usual two-row sticky footer (phones, portrait tablets).
+ */
+export type SaveButtonsLayout = 'inline' | 'footerRow' | 'footer';
+
+export function saveButtonsLayout(win: { width: number; height: number; fontScale: number }): SaveButtonsLayout {
+  if (win.height < 700 || win.fontScale >= 1.6) return 'inline';
+  return win.width > win.height && win.height < 900 ? 'footerRow' : 'footer';
+}
+
+/** The view changed size (rotation, split screen): the same place relative to it, in the new view's dp. */
+export function remapCenter<T extends { x: number; y: number }>(t: T, from: Size, to: Size): T {
+  if (!(from.width > 0 && from.height > 0 && to.width > 0 && to.height > 0)) return t;
+  if (from.width === to.width && from.height === to.height) return t;
+  return { ...t, x: (t.x * to.width) / from.width, y: (t.y * to.height) / from.height };
+}
 
 /** The recorder's error when Stop came before the first frame was written (src/timelapse/recorder.ts). */
 export const NO_FRAMES = 'no-frames';
@@ -131,6 +150,15 @@ export function torchFailed(ports: { setTorch: (on: boolean) => void; hint: (tex
   ports.hint(text);
 }
 
+/**
+ * B4-60: what the camera's torch does. The user's switch (`wanted`) is never touched; the light itself goes off once the
+ * photo is taken and S-08 (the save sheet) is showing it, and comes back when the sheet closes (✕ / Save → S-05). While
+ * the photo is still being taken (`photoReady` false) it stays on: the shot needs the light. OFF before stays OFF.
+ */
+export function torchShining(wanted: boolean, photoReady: boolean): boolean {
+  return wanted && !photoReady;
+}
+
 // ---------------------------------------------------------------- design drawing
 
 /** Earlier steps at 50 % of the chosen opacity (§3.4); "All" / a one-step design: every step at the chosen opacity. */
@@ -171,8 +199,9 @@ export function patchOverlay(s: OverlayState, patch: Partial<OverlayState>): Ove
  * The right column holds 7 round buttons + "Hide controls"; on a short screen (mockup 320×640) the torch and camera
  * zoom move to the top-left so the column clears the bottom bar.
  */
-export function compactControls(height: number): boolean {
-  return height < 720;
+export function compactControls(height: number, fit?: { columnBottom: number; bottomTop: number }): boolean {
+  // short screens, or (B4-40) a full column that would reach into the bottom controls (landscape tablet)
+  return height < 720 || (fit != null && fit.columnBottom + 8 > fit.bottomTop);
 }
 
 // ---------------------------------------------------------------- save a result (S-08 / S-09)
