@@ -161,6 +161,8 @@ for FLOW in $(ls "$DIR"/*.yaml | sort); do
     FAILS=$((FAILS+1)); echo "::error::$LANE: maestro flow failed: $NAME (no time left to retry)"
     continue
   fi
+  # a late system "Open in …?" prompt stays over the app after the failed run: cancel it first (best effort)
+  run_capped 90 "$OUT/$NAME.dismiss.log" env PATH="$PWD/qa/xcrun-shim:$PATH" maestro --device "$UDID" test "$PWD/qa/maestro/_common/dismiss-open-dialog.yaml" || true
   echo "::group::$LANE · maestro $NAME (retry)"
   run_flow "$FLOW" "$NAME" "$OUT/$NAME/retry"
   CODE=$?
