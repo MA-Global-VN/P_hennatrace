@@ -1,6 +1,5 @@
 {
   "s05": {
-    "title": "Trace",
     "back": "Back",
     "hand": "Hand",
     "paper": "Paper",
@@ -111,7 +110,6 @@
     "slowCapture": "Capturing every {{seconds}} s on this phone"
   },
   "s06": {
-    "title": "Lightbox",
     "stroke": "Line thickness",
     "thin": "Thin",
     "normal": "Normal",
@@ -130,10 +128,8 @@
     "retake": "Retake",
     "discardTitle": "Discard photo?",
     "discardBody": "Your photo and notes won’t be saved.",
-    "keep": "Keep",
     "photoAlt": "Your photo",
-    "closeZoom": "Close photo",
-    "missing": "This photo is no longer available."
+    "closeZoom": "Close photo"
   },
   "s09": {
     "title": "Timelapse",

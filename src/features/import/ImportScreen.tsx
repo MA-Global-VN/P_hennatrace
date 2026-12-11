@@ -13,6 +13,7 @@ import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, BackHandler, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { devLog } from '@/diag/devLog';
 import { LINEART_MAX_LONG_SIDE, processSize } from '@/lineart/params';
 import { DETAIL_DEFAULT, imageSizeProblem, MAX_DESIGN_NAME_LENGTH, validateDesignName } from '@/domain/userDesigns';
 import { t } from '@/i18n';
@@ -52,7 +53,7 @@ export function ImportScreen() {
   const pickSeq = useRef(0);
   const returnedAt = useRef(0);
   const painted = (uri: string) => {
-    console.log(`[import] preview painted ${uri.split('/').pop()} +${Date.now() - returnedAt.current} ms after the result`);
+    devLog(`[import] preview painted ${uri.split('/').pop()} +${Date.now() - returnedAt.current} ms after the result`);
   };
   const [cropped, setCropped] = useState<Picked | null>(null);
   const [problem, setProblem] = useState<Problem>(null);
@@ -136,7 +137,7 @@ export function ImportScreen() {
     const r = await f();
     setWorking(false);
     accept(r);
-    if (r.ok) console.log(`[import] picker returned, Crop shown (${r.image.width}x${r.image.height})`);
+    if (r.ok) devLog(`[import] picker returned, Crop shown (${r.image.width}x${r.image.height})`);
   };
   const onTakePhoto = async () => {
     if (working) return;
@@ -235,7 +236,7 @@ export function ImportScreen() {
         setWorking(false);
         return setNameError(out.error === 'empty' ? t('results:s07.nameEmpty') : t('results:s07.nameTooLong'));
       }
-      console.log(`[design] saved in ${Date.now() - started} ms (${quick ? 'preview; full size next' : 'full size'})`);
+      devLog(`[design] saved in ${Date.now() - started} ms (${quick ? 'preview; full size next' : 'full size'})`);
       showToast({ message: t('results:s07.saved') });
       setLeaveTo(trace ? routes.trace(`user:${out.id}`, { mode: 'paper' }) : routes.favorites({ segment: 'designs' }));
       // After My designs has drawn: the full-size file takes the JS thread for a moment.

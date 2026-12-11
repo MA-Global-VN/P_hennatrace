@@ -112,8 +112,7 @@
   "s17": {
     "title": "Design credits & licences",
     "designs": "All {{count}} designs are original artwork made for Henna Trace. You may use them for personal henna and practice.",
-    "libraries": "Open-source libraries",
-    "licenseTitle": "{{name}} {{version}}"
+    "libraries": "Open-source libraries"
   },
   "s18": {
     "title": "Privacy & about",

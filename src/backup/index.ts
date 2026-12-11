@@ -4,6 +4,7 @@
  */
 import Constants from 'expo-constants';
 
+import { devLog } from '@/diag/devLog';
 import { t } from '@/i18n';
 import { db, markTablesChanged, suspendLiveUpdates, useLive } from '@/db';
 import { getSettings } from '@/db/repos/settings';
@@ -31,7 +32,7 @@ export async function backupEngineStatus(): Promise<{ codec: EngineStatus; pbkdf
 
 void backupEngineStatus().then(({ codec, pbkdf2 }) => {
   const line = `[backup] codec ${said(codec)} · pbkdf2 ${said(pbkdf2)}`;
-  if (codec.engine === 'native' && pbkdf2.engine === 'native') console.info(line);
+  if (codec.engine === 'native' && pbkdf2.engine === 'native') devLog(line);
   else console.warn(`${line} — backups will be slow`);
 });
 
@@ -47,7 +48,7 @@ export const backupActions = makeBackupActions({
   share: (uri) => shareBackupFile(uri, t('settings:s14.backUpNow')),
   tablesChanged: markTablesChanged,
   suspendLive: suspendLiveUpdates,
-  log: (line) => console.info(`[backup] ${line}`),
+  log: (line) => devLog(`[backup] ${line}`),
 });
 
 export { BackupError, type BackupErrorCode } from './format';

@@ -119,7 +119,7 @@
 
 ## 7. Cho theme RN (3A) — liệt kê, chưa code
 ### 7.1 Token (nguồn: `tokens.json`)
-- **Màu theo theme (light / dark), 25:** paper #FBF6EE/#17110D · paper-raised #FFFFFF/#221913 · paper-sunken #F4EBDD/#2B2019 ·
+- **Màu theo theme (light / dark), 24:** paper #FBF6EE/#17110D · paper-raised #FFFFFF/#221913 · paper-sunken #F4EBDD/#2B2019 ·
   line #E8DCCB/#3A2C22 · line-strong #9C8571/#7F6A58 · ink #2A1A10/#F3E9DD · ink-muted #6E5646/#BFAE9C · henna #9A4A1C/#D0743A ·
   on-henna #FFFFFF/#1A0F08 · henna-text #9A4A1C/#EBA274 · henna-soft #F3E0D0/#3D2516 · turmeric #D99A2B/#E5AE48 ·
   on-turmeric #2A1A10/#2A1A10 · turmeric-soft #FBEBCB/#3A2B12 · leaf #5E6B3A/#A9B97A · leaf-soft #E6EAD6/#262B17 ·

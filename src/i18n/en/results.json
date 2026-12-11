@@ -26,8 +26,7 @@
     "futureDate": "The date can't be after today",
     "pickDate": "Pick a date",
     "prevMonth": "Previous month",
-    "nextMonth": "Next month",
-    "today": "Today"
+    "nextMonth": "Next month"
   },
   "s07": {
     "title": "Import your image",
@@ -78,9 +77,7 @@
     "cameraOff": "Camera is off — allow it in Settings",
     "openSettings": "Settings",
     "discardTitle": "Discard this image?",
-    "discardBody": "You’ll lose the crop and line settings.",
-    "keepEditing": "Keep editing",
-    "discard": "Discard"
+    "discardBody": "You’ll lose the crop and line settings."
   },
   "s11": {
     "title": "My henna",
@@ -115,7 +112,6 @@
     "deleted": "Result deleted",
     "deletedDesign": "Deleted design",
     "deletedDesignBody": "The design was removed from My designs",
-    "noDesign": "No design",
     "myDesign": "My design",
     "photosSaved": "Saved to Photos",
     "photosDenied": "Can’t save to Photos — allow it in Settings",
@@ -144,7 +140,6 @@
       "easy": "Easy",
       "medium": "Medium",
       "hard": "Hard"
-    },
-    "imported": "Imported · {{date}}"
+    }
   }
 }

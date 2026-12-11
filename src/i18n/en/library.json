@@ -42,7 +42,6 @@
     "favoriteRemoved": "Removed from Favorites"
   },
   "s01": {
-    "title": "Welcome",
     "skip": "Skip",
     "next": "Next",
     "start": "Start browsing designs",
@@ -103,7 +102,6 @@
     "quickest": "Quickest"
   },
   "s02a": {
-    "title": "Collection",
     "notFound": "This collection doesn't exist",
     "desc": {
       "wedding": "Bold, full-hand bridal designs for the big day",
@@ -123,15 +121,12 @@
     "show_other": "Show {{count}} designs"
   },
   "s04": {
-    "title": "Design",
     "notFound": "This design isn't available",
     "notFoundBody": "It may have been removed. Pick another one from the Library.",
     "backToLibrary": "Back to Library",
     "steps": "Steps",
     "stepOf": "Step {{n}} of {{total}} · {{name}}",
     "showAllSteps": "Show the whole design",
-    "prevStep": "Previous step",
-    "nextStep": "Next step",
     "traceHand": "Trace on hand",
     "tracePaper": "Practice on paper",
     "lightbox": "Lightbox (no camera)",

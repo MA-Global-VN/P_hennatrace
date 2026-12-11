@@ -11,6 +11,7 @@
  * design-jobs/ is outside designs/ (orphan clean-up, backups) and inside APP_ROOTS (Delete all data).
  */
 import { getUserDesign, insertUserDesign, replaceUserDesignFile, userDesignNames } from '@/db/repos/designs';
+import { devLog } from '@/diag/devLog';
 import { clampDetail, uniqueDesignName, validateDesignName } from '@/domain/userDesigns';
 
 import type { SaveDesignResult } from './designs';
@@ -103,10 +104,10 @@ async function finishOne(deps: AppDeps, path: string, draw: DrawDesign): Promise
     // The row moves to the full file in the same synchronous step that checks it still shows the preview.
     if (replaceUserDesignFile(deps.db, job.id, job.preview, full)) deps.files.deleteFile(job.preview);
     else deps.files.deleteFile(full);
-    console.log(`[design] full-size file for #${job.id} in ${Date.now() - started} ms`);
+    devLog(`[design] full-size file for #${job.id} in ${Date.now() - started} ms`);
   } catch (e) {
     // Can't be drawn (a broken crop): the design keeps its preview rather than retrying at every start.
-    console.log(`[design] full-size file for #${job.id} failed: ${String(e)}`);
+    devLog(`[design] full-size file for #${job.id} failed: ${String(e)}`);
   }
   deps.files.deleteFile(job.path);
 }

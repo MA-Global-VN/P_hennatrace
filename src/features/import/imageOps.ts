@@ -9,6 +9,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Platform } from 'react-native';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 
+import { devLog } from '@/diag/devLog';
 import { MAX_IMAGE_EDGE } from '@/domain/userDesigns';
 import { clearArtCache } from '@/features/browse/art';
 
@@ -82,7 +83,7 @@ async function wholeFile(uri: string): Promise<boolean> {
         return handle.readBytes(length);
       },
     });
-    console.log(`[import] file ${ok ? 'whole' : 'CUT SHORT'} (${handle.size} bytes, checked in ${Date.now() - t0} ms)`);
+    devLog(`[import] file ${ok ? 'whole' : 'CUT SHORT'} (${handle.size} bytes, checked in ${Date.now() - t0} ms)`);
     return ok;
   } catch {
     return true;
@@ -109,7 +110,7 @@ async function fromResult(r: ImagePicker.ImagePickerResult): Promise<PickOutcome
   const big = a.width > 0 && a.height > 0 && Math.max(a.width, a.height) > MAX_IMAGE_EDGE;
   const preview = big ? previewOf(a) : null;
   const ready = normalize(a).then((img) => {
-    console.log(`[import] normalised ${a.width}x${a.height} -> ${img.width}x${img.height} in ${Date.now() - t0} ms`);
+    devLog(`[import] normalised ${a.width}x${a.height} -> ${img.width}x${img.height} in ${Date.now() - t0} ms`);
     return img;
   });
   ready.catch(() => {});
@@ -126,7 +127,7 @@ async function fromResult(r: ImagePicker.ImagePickerResult): Promise<PickOutcome
     if (!preview) return (await cutShort()) ? unreadable : { ok: true, image: { uri: a.uri, ...size }, ready };
     try {
       const p = await preview;
-      console.log(`[import] preview ${p.width}x${p.height} in ${Date.now() - t0} ms`);
+      devLog(`[import] preview ${p.width}x${p.height} in ${Date.now() - t0} ms`);
       if (await cutShort()) return unreadable;
       return { ok: true, image: { uri: p.uri, ...size }, ready };
     } catch {
