@@ -31,3 +31,13 @@ Repo chạy: MA-Global-VN/P_hennatrace (Public). Lượt dev = push `qa-ios/dev`
   2. **3d/30-actions** — "Save to a folder": sau `to-folder` màn đứng ở "Backing up… 35%" > 4 phút, không có Cancel/picker
      (giống run 48488184410). Chưa rõ: picker Files không hiện trên giả lập CI, hay app treo (`pickDirectoryAsync` chờ mãi).
      FAIL-applog của r1 chỉ có log XCTest (400 dòng) nên chưa kết luận → r2 lấy log lọc.
+
+### r4 — run 48709876502 (wt/ios 1a6c273 = dev 50d44b1 + QA, 2026-12-11, đủ 4 làn)
+- Thời gian: build 03:59–04:30 · 2d 10 phút ✅ · 3b 27 phút ❌ · 3c 33 phút ❌ · 3d 49 phút ✅ (1 retry) · crash 0 cả 4 làn.
+- 2d ✅ sạch (0 retry, selftest 2D ok). 3d ✅: 30-actions ⚠ retry passed, 31-backup-folder.soft ⚠ (giới hạn giả lập); 40/50 đạt.
+- Lỗi (đều hạ tầng/flake, không có lỗi app):
+  1. 3b/02-look.dark + 03-look.xxxl, 3c/10-setup: hộp hệ thống "Open in Henna Trace?" hiện TRỄ (sim chậm) sau lần bấm "Open" tùy chọn /
+     sau 15 s chờ; hộp nằm đè app, `launchApp` lại không gỡ được → retry và flow kế tiếp trượt ngay ở assert đầu (cascade).
+  2. 3d/30-actions: bấm "Back up now" không mở sheet (ảnh a4 vẫn màn Backup, "Last backup: Never") → `to-share` không có; retry đạt.
+- Sửa (wt/ios, r5): 3b/02, 03 và 3c/10-setup: `retry` { bấm "Open" tùy chọn + chờ màn đích } ×3; 3d/30: `retry` { bấm back-up-now + chờ `to-share` } ×2;
+  run-lane.sh: trước khi chạy lại flow, bấm Cancel hộp "Open in…" còn sót (`qa/maestro/_common/dismiss-open-dialog.yaml`).

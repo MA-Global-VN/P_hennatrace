@@ -116,11 +116,16 @@ name: 3d-actions
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 8000
-- tapOn:
-    id: "back-up-now"
-    waitToSettleTimeoutMs: 1000
-- waitForAnimationToEnd:
-    timeout: 5000
+- retry:  # the tap on "Back up now" sometimes does nothing on a slow CI simulator (r4: sheet never opened): tap again
+    maxRetries: 2
+    commands:
+      - tapOn:
+          id: "back-up-now"
+          waitToSettleTimeoutMs: 1000
+      - extendedWaitUntil:
+          visible:
+            id: "to-share"
+          timeout: 25000
 - takeScreenshot: a4-s14-sheet
 - tapOn:
     id: "to-share"
