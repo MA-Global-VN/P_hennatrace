@@ -4,13 +4,14 @@
 > lỗi đã sửa cần thử lại, vùng code đổi sau lượt máy, camera/quyền, mất dữ liệu, nền↔tiền cảnh, bộ nhớ, cỡ màn/chữ. Đã ✅ Bước 3 mà code
 > không đổi → chỉ 1 dòng ở mục 0, không chạy. Mỗi case 1 dòng.
 > Kết quả: ✅ đạt · ❌ lỗi (mã `B4-xx` ở `BUGS.md`) · ⚠ nghi vấn (đã hỏi điều phối) · ⏭ bỏ (lý do) · ⬜ chưa chạy.
-> **Máy — mỗi case chạy 1 máy, 4 làn song song (Phương 10/12):** `T` = jest · `AVD-A` = P7_Weak_API30 (emulator-5556, 1080×2280,
-> Android 11, 13 case) · `AVD-B` = Medium_Phone_API_37 (emulator-5560, 1080×2400, Android 17, 13 case) · `AVD-C` = Tablet_API_37
-> (emulator-5554, 2560×1600, 9 case) · `A13` = Galaxy A13 R58TC12SRZW (Android 14, 32-bit, 6 case, chỉ khi điều phối báo "A13 rảnh") ·
+> **Máy — mỗi case chạy 1 máy, 4 làn song song (Phương 10/12):** `T` = jest · `AVD-A` = P7_Drive_API30 (emulator-5570, 1080×2280,
+> Android 11, 13 case) · `AVD-B` = Medium_Phone_API_37 (emulator-5572, 1080×2400, Android 17, 13 case) · `AVD-C` = Tablet_API_37
+> (emulator-5574, 2560×1600, 9 case) · `A13` = Galaxy A13 R58TC12SRZW (Android 14, 32-bit, 6 case, chỉ khi điều phối báo "A13 rảnh") ·
 > `iOS` = giả lập CI làn I (5 case, camera ⏭). Mốc thời gian / đổi giờ → **chỉ máy ảo**, không đổi giờ A13.
-> Lỗi theo làn: AVD-A `B4-01…` · AVD-B `B4-20…` · AVD-C `B4-40…` · A13 `B4-60…` · iOS `B4-80…`. Chỉ phiên AVD-A sửa TESTCASES/BUGS; dữ liệu thử chung: `C:A002-step4-shared`. TalkBack: bỏ khỏi Bước 4 (Phương 10/12).
+> Lỗi theo làn: AVD-A `B4-01…` · AVD-B `B4-20…` · AVD-C `B4-40…` · A13 `B4-60…` · iOS `B4-80…`. Chỉ phiên Bước 4 gốc (a002-step4-tc) sửa TESTCASES/BUGS; dữ liệu thử chung: `C:\A002-step4-shared\`. TalkBack: bỏ khỏi Bước 4 (Phương 10/12).
 
-**Bản thử:** `dev` = `main` **ce9ee96** (đóng Bước 3). Android: APK release x86_64 (máy ảo) + armeabi-v7a (A13) dựng từ ce9ee96, ký debug.
+**Bản thử:** `origin/dev` **550c82b** (= ce9ee96 đóng Bước 3 + 2 commit chỉ APP.md). Android: APK release x86_64 (máy ảo) + armeabi-v7a (A13) dựng từ 550c82b, ký debug.
+**Tiến độ (11/12):** 42/47 có kết quả — T 1, AVD-A 13, AVD-B 13, AVD-C 9, A13 6, TC-024 (Phương thử tay A13); ⬜ còn 5 iOS (TC-150, 153, 155, 156, 157 — làn I). Lỗi mở: xem `BUGS.md` (8 → 11 dòng).
 Code app đổi sau bản A13 kiểm cuối 64ba729: S-05/S-06 "Couldn't open this design" (85e9d22, d4e4a78), đèn "superseded" (7283636),
 `services/results.ts` sửa ngày khi sửa kết quả (e114c66) → các vùng này thử lại trên bản cuối.
 **Nguồn chọn case:** `product.md` §2–§6 · `CHECKLIST.md` Bước 3 (commit + lỗi đã sửa) · ghi chú làn 2A–3D (vùng còn ngỏ) · `APP.md` dễ vấp ·
@@ -66,7 +67,7 @@ Code app đổi sau bản A13 kiểm cuối 64ba729: S-05/S-06 "Couldn't open th
 | TC-064 | F-13 khoá khi quay | Đang quay: chạm Hand\|Paper, Lật, Zoom camera; ghim | Mờ + toast "Stop recording to change this"; ghim tự bật | AVD-A | ✅ đang quay: ghim tự bật (vàng), Hand|Paper, Zoom, Lật mờ; chạm → toast "Stop recording to change this", chế độ không đổi |
 | TC-065 | §4 Back khi quay | Back / ← khi đang quay → hộp "Stop recording and leave?" → huỷ → tiếp; lần 2 đồng ý | Huỷ: vẫn quay; đồng ý: rời màn, video theo luật (giữ/bỏ có thông báo), không file mồ côi | AVD-A | ✅ Back khi quay → "Stop recording and leave?" (Keep recording / Stop & leave); Keep → vẫn quay (01:21); Stop & leave → S-09 video 0:03 từ phần đã quay (đúng lời hộp "make your timelapse from what you recorded"); Discard hỏi lại → xoá; Library "Using 0 B" |
 | TC-066 | §3.8 bộ nhớ < 300 MB | Lấp đầy bộ nhớ máy ảo (`fallocate` trong /sdcard) còn < 300 MB → bấm quay | Hộp "Not enough storage", không bắt đầu; dọn → quay được | AVD-A | ✅ còn ~225 MB (dd lấp) → quay → hộp "Not enough storage — at least 300 MB free" (OK); dọn → quay được (lần chạm đầu sau khi dọn không bắt, chạm lại quay 00:03 — không coi là lỗi) |
-| TC-071 | F-18 Auto-save to Photos | BẬT → chụp → Save | Ảnh có trong Ảnh máy (MediaStore Pictures), toast "+ and Photos" | AVD-B | ✅ AVD-B: BẬT → toast "Saved to My henna and Photos", MediaStore có r-….jpg (relative_path DCIM/, không phải Pictures/); TẮT → không dòng MediaStore |
+| TC-071 | F-18 Auto-save to Photos | BẬT → chụp → Save | Ảnh có trong Ảnh máy (MediaStore; thực tế ghi vào DCIM/), toast "+ and Photos" | AVD-B | ✅ AVD-B: BẬT → toast "Saved to My henna and Photos", MediaStore có r-….jpg (relative_path DCIM/, không phải Pictures/); TẮT → không dòng MediaStore |
 | TC-072 | F-18 Keep screen on | TẮT, `screen_off_timeout` 15 s, ở S-05 / S-06 | Màn tắt sau 15 s; BẬT → không tắt (`dumpsys power` wake lock) | AVD-B | ✅ AVD-B: TẮT + timeout 15 s → Asleep ở S-05 và S-06; BẬT → sau 25 s vẫn Awake (KEEP_SCREEN_ON) |
 | TC-074 | F-18 Default line colour | Red → mẫu chưa mở bao giờ ở Hand + Paper; mẫu đã nhớ màu | Mẫu mới Red; mẫu đã nhớ giữ màu riêng | AVD-B | ✅ AVD-B: Default Red → mẫu mới (Royal Bridal Mandala) Red ở Hand + Paper, Save & trace mẫu import → Red; mẫu Lotus đã nhớ (Hand=Henna, Paper=White) giữ nguyên |
 | TC-075 | F-18 Default mode / Drawing hand | Đổi Default mode Paper, Drawing hand Left → chỗ dùng (S-04 Drawing on, Save & trace, Trace again) | Dùng đúng mặc định mới; S-04 và Settings đồng bộ | AVD-B | ✅ AVD-B: Paper + Left → S-04 "Left hand", Trace again / Save & trace / menu My design đều mở Paper, S-04 ↔ Settings đồng bộ (Lotus gần đối xứng nên không thấy lật bằng mắt) |
