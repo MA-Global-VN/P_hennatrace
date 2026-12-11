@@ -8,7 +8,7 @@ set -u
 SRC="$1"
 mkdir -p "$2"; DST="$(cd "$2" && pwd)"
 cd "$SRC" || exit 0
-find . -type f \( -name 'summary.txt' -o -name 'prepare.log' -o -name 'check.log' -o -name 'crash-reports.txt' -o -name 'FAIL-texts.txt' -o -name 'mp4info.txt' -o -name '*-selftest.json' \) | while read -r f; do
+find . -type f \( -name 'summary.txt' -o -name 'prepare.log' -o -name 'check.log' -o -name 'crash-reports.txt' -o -name 'FAIL-texts.txt' -o -name 'env.txt' -o -name 'openurl.log' -o -name 'mp4info.txt' -o -name '*-selftest.json' \) | while read -r f; do
   mkdir -p "$DST/$(dirname "$f")"; cp "$f" "$DST/$f"
 done
 find . -type f -name 'FAIL-applog.txt' | while read -r f; do
