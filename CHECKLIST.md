@@ -85,7 +85,7 @@
 
 ## Bước 4 — Test toàn bộ (chỉ ghi lỗi)
 - [x] Viết TESTCASES.md (chọn case theo rủi ro) · 11/12: 47 case theo rủi ro (chỉ chưa thử Bước 3 + nguy cơ cao; bỏ TalkBack), mỗi case 1 máy: AVD-A 13 · AVD-B 13 · AVD-C 9 · A13 6 · iOS 5; BUGS.md B4-xx theo làn
-- [ ] Chạy hết case (4A jest + máy ảo · 4B A13 · iOS CI) → BUGS.md
+- [x] Chạy hết case (4A jest + máy ảo · 4B A13 · iOS CI) → BUGS.md · 11/12: 42/47 case có kết quả (Android xong: AVD-A 13, AVD-B 13, AVD-C 9, A13 7 + jest); 5 case iOS (TC-150/153/155/156/157) do làn I chạy SONG SONG Bước 5 · BUGS.md 11 lỗi (0 🔴, 4 🟠) → Bước 5
 
 ## Bước 5 — Sửa lỗi
 - [ ] Sửa hết BUGS.md (tick trong BUGS.md) — Android trước, iOS sau
