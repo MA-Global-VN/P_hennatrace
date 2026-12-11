@@ -48,6 +48,7 @@ import {
   stoppedTooShort,
   tipsToShow,
   torchFailed,
+  torchShining,
 } from './model';
 import { dropTempFile, SaveResultSheet } from './SaveResultSheet';
 import { captureWithPreview, PREVIEW_LONG_SIDE } from './capturePreview';
@@ -519,7 +520,7 @@ export function TraceScreen() {
               key={camKey}
               ref={camera}
               active={cameraActive}
-              torch={torch}
+              torch={torchShining(torch, !!capture?.uri)}
               zoom={zoom}
               keepAwake={settings.keepScreenOn}
               onStatus={setCamStatus}
