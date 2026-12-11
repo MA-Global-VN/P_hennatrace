@@ -150,6 +150,15 @@ export function torchFailed(ports: { setTorch: (on: boolean) => void; hint: (tex
   ports.hint(text);
 }
 
+/**
+ * B4-60: what the camera's torch does. The user's switch (`wanted`) is never touched; the light itself goes off once the
+ * photo is taken and S-08 (the save sheet) is showing it, and comes back when the sheet closes (✕ / Save → S-05). While
+ * the photo is still being taken (`photoReady` false) it stays on: the shot needs the light. OFF before stays OFF.
+ */
+export function torchShining(wanted: boolean, photoReady: boolean): boolean {
+  return wanted && !photoReady;
+}
+
 // ---------------------------------------------------------------- design drawing
 
 /** Earlier steps at 50 % of the chosen opacity (§3.4); "All" / a one-step design: every step at the chosen opacity. */
