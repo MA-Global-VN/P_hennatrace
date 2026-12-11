@@ -13,6 +13,7 @@ import { TimelapseRecorder, type EncodeResult, type RecorderDeps } from '@/timel
 
 import {
   compactControls,
+  saveButtonsLayout,
   HoldToUnlock,
   isRecordingSession,
   leftMinutes,
@@ -249,6 +250,17 @@ describe('steps and layout', () => {
   it('short screens (320×640) move torch + zoom to the left', () => {
     expect(compactControls(640)).toBe(true);
     expect(compactControls(800)).toBe(false);
+  });
+
+  it('B4-43: S-08 buttons — one sticky row on a landscape tablet, scroll-after-fields when short / big text, else two rows', () => {
+    expect(saveButtonsLayout({ width: 360, height: 800, fontScale: 1 })).toBe('footer'); // phone
+    expect(saveButtonsLayout({ width: 412, height: 914, fontScale: 1 })).toBe('footer');
+    expect(saveButtonsLayout({ width: 360, height: 640, fontScale: 1 })).toBe('inline'); // short
+    expect(saveButtonsLayout({ width: 360, height: 800, fontScale: 2 })).toBe('inline'); // big text
+    expect(saveButtonsLayout({ width: 1280, height: 800, fontScale: 1 })).toBe('footerRow'); // landscape tablet
+    expect(saveButtonsLayout({ width: 1280, height: 800, fontScale: 1.7 })).toBe('inline');
+    expect(saveButtonsLayout({ width: 800, height: 1280, fontScale: 1 })).toBe('footer'); // portrait tablet
+    expect(saveButtonsLayout({ width: 1600, height: 1000, fontScale: 1 })).toBe('footer'); // big landscape: room enough
   });
 
   it('B4-40: a tall screen still goes compact when the full column would reach into the bottom controls', () => {

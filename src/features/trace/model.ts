@@ -62,6 +62,18 @@ export class HoldToUnlock {
 
 export type RecordingPhase = 'idle' | 'recording' | 'paused' | 'pausedBackground' | 'making' | 'failed' | 'done';
 
+/**
+ * S-08 buttons: 'inline' = scroll after the fields (short screens, big text: a sticky footer would leave the fields no
+ * room); 'footerRow' = sticky footer in ONE row (landscape tablet 1280×800 dp, B4-43: the two-row footer hid the Note
+ * input — now Note and Save are both in view); 'footer' = the usual two-row sticky footer (phones, portrait tablets).
+ */
+export type SaveButtonsLayout = 'inline' | 'footerRow' | 'footer';
+
+export function saveButtonsLayout(win: { width: number; height: number; fontScale: number }): SaveButtonsLayout {
+  if (win.height < 700 || win.fontScale >= 1.6) return 'inline';
+  return win.width > win.height && win.height < 900 ? 'footerRow' : 'footer';
+}
+
 /** The view changed size (rotation, split screen): the same place relative to it, in the new view's dp. */
 export function remapCenter<T extends { x: number; y: number }>(t: T, from: Size, to: Size): T {
   if (!(from.width > 0 && from.height > 0 && to.width > 0 && to.height > 0)) return t;

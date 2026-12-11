@@ -18,6 +18,7 @@ import { useForSuggestions, useSettings } from '@/services/app';
 import { useTheme } from '@/theme';
 import { Button, haptics, Icon, Sheet, Txt } from '@/ui';
 
+import { saveButtonsLayout } from './model';
 import { saveCapture, type SaveMessage } from './saveFlow';
 
 export function dropTempFile(uri: string): void {
@@ -93,7 +94,10 @@ export function SaveResultSheet({
   };
 
   // Short screen or big text: a sticky footer would leave the fields no room — the buttons scroll after them.
-  const inlineButtons = win.height < 700 || win.fontScale >= 1.6;
+  // Landscape tablet: the footer is one row, so the Note input above it stays in view (B4-43).
+  const layout = saveButtonsLayout(win);
+  const inlineButtons = layout === 'inline';
+  const oneRow = layout === 'footerRow';
   const buttons = (
     <View style={{ gap: 6 }}>
       {error ? (
@@ -101,14 +105,26 @@ export function SaveResultSheet({
           {error}
         </Txt>
       ) : null}
-      <Button testID="save-result" label={t('trace:s08.save')} onPress={() => void save(false)} loading={busy === 'save'} disabled={!!busy || !photo} block />
-      <View style={styles.row}>
+      {oneRow ? null : (
+        <Button testID="save-result" label={t('trace:s08.save')} onPress={() => void save(false)} loading={busy === 'save'} disabled={!!busy || !photo} block />
+      )}
+      <View style={oneRow ? styles.oneRow : styles.row}>
+        {oneRow ? (
+          <Button
+            testID="save-result"
+            label={t('trace:s08.save')}
+            onPress={() => void save(false)}
+            loading={busy === 'save'}
+            disabled={!!busy || !photo}
+            style={{ flexGrow: 1, flexBasis: 120 }}
+          />
+        ) : null}
         <Button
           testID="save-photos"
           label={t('trace:s08.saveAndPhotos')}
           icon="download"
           variant="secondary"
-          size="sm"
+          size={oneRow ? 'md' : 'sm'}
           onPress={() => void save(true)}
           loading={busy === 'photos'}
           disabled={!!busy || !photo}
@@ -136,7 +152,7 @@ export function SaveResultSheet({
             accessibilityState={{ busy: !photo }}
             accessibilityRole="imagebutton"
             accessibilityLabel={t('trace:s08.photoAlt')}
-            style={[styles.thumb, { borderRadius: radius.md, backgroundColor: colors.paperSunken }]}
+            style={[styles.thumb, oneRow && styles.thumbSmall, { borderRadius: radius.md, backgroundColor: colors.paperSunken }]}
           >
             {photo ? (
               <Image source={{ uri: photo }} style={StyleSheet.absoluteFill} contentFit="cover" transition={120} />
@@ -183,8 +199,11 @@ function PhotoZoom({ uri, visible, onClose }: { uri: string; visible: boolean; o
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', gap: 14, alignItems: 'center' },
   thumb: { width: 72, height: 72, overflow: 'hidden' },
+  // landscape tablet (one-row footer): the form needs every dp to show the Note input above the buttons (B4-43)
+  thumbSmall: { width: 56, height: 56 },
   pendingSmall: { position: 'absolute', right: 4, bottom: 4 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
+  oneRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   zoomBg: { flex: 1, backgroundColor: '#000000' },
   zoomClose: { position: 'absolute', right: 12, width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
 });
