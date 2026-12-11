@@ -46,3 +46,11 @@ Repo chạy: MA-Global-VN/P_hennatrace (Public). Lượt dev = push `qa-ios/dev`
 - Thời gian: build 5 phút (cache trúng) · 2d 9 · 3b 15 · 3c 32 · 3d 31 phút · tổng ~32 phút · crash 0.
 - 2d ✅ 1/1 · 3b ✅ 3/3 · 3c ✅ 8/8 (openurl 1 lần exit 143, shim thử lại đạt) · 3d ✅ 8/8, 0 retry; chỉ ⚠ 31-backup-folder.soft (giới hạn giả lập, cần máy thật iOS).
 - Ghi chú: làn "_common" xuất hiện ở r5 vì thư mục helper nằm trong qa/maestro (làn rỗng, xanh); đã chuyển sang qa/helpers (8c0d8e6).
+
+### 6.1 — iOS thử nhanh trên main 5623ca3 (2026-12-11)
+- Run 48725393673 (main, 3b+3c: 01-browse, 10-setup, 20-trace, 30-results, 40-save): build 31 phút (cache trượt) · 3b ✅ 1/1 · 3c ✅ 4/4 (10-setup ⚠ retry passed: qa3c-ready trễ) · crash 0.
+- Điểm đáng ngờ: 3c/20-trace trên main — bấm `perm-lightbox` ("Use Lightbox instead", S-05 "Camera is off") KHÔNG chuyển sang Lightbox (ảnh s06-a/b/c vẫn "Camera is off"); ccả 3 bước đều `optional` nên flow vẫn xanh.
+- Đối chứng (flow/QA như nhau, chỉ 20-trace trong 3c): main lần 2 (48733059554, cache hit = CÙNG .app) ❌ y hệt · wt/ios 26995fb (src = dev) ✅ · wt/ios-bisect-b420 (+plugin B4-20) ✅ · wt/ios-bisect-b460 (+B4-60) ✅ · wt/ios-bisect-both (src = main, cache hit) ✅ ·
+  wt/ios-bisect-fresh (src = main + cache-bust, BUILD MỚI, assert bắt buộc `notVisible "Camera is off"`, 48747660785): lần 1 ❌ (tap COMPLETED nhưng vẫn "Camera is off"), retry ✅.
+  → Không do bản build (build mới vẫn lỗi), không do QA/helper. Ngắt quãng: bản mã main 3/4 lần đầu lỗi; các bản trước B4-60+B4-20 0/5.
+- Đã làm bước perm-lightbox của 3c/20,21,22 thành bắt buộc (cc0d5af).
