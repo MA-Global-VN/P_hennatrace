@@ -30,4 +30,10 @@ export const STEP_PROGRESS: Record<BackupStep | 'reading', number> = { reading: 
 /** Byte progress → 0…1, or null when the total is unknown. */
 export const progressOf = (done: number, total: number): number | null => (total > 0 ? Math.min(1, Math.max(0, done / total)) : null);
 
+/**
+ * The line under the progress bar. A backup stops while the app is in the background (B4-45, kept by Phương 11/12),
+ * so it says to keep the app open until it finishes.
+ */
+export const keepOpenText = (mode: 'backup' | 'restore') => (mode === 'backup' ? t('settings:s14.keepAppOpen') : t('settings:s14.keepOpen'));
+
 export const aboutText = (bytes: number) => t('settings:s14.about', { size: formatBytes(bytes) });

@@ -14,7 +14,7 @@ import { makeTestDeps } from '@/services/testing/fakes';
 import { SAMPLE_NOW } from '@/sample/sampleData';
 import { loadTestSample } from '@/sample/testing';
 
-import { aboutText, backupErrorText, isWrongPassword, progressOf, STEP_PROGRESS, stepText } from '../backupText';
+import { aboutText, backupErrorText, isWrongPassword, keepOpenText, progressOf, STEP_PROGRESS, stepText } from '../backupText';
 
 const PHONE_ONLY: readonly string[] = DEVICE_LOCAL_SETTINGS;
 const appRows = (db: Parameters<typeof dumpAll>[0]) => {
@@ -133,6 +133,10 @@ describe('S-14 texts', () => {
     expect(backupErrorText(new BackupError('corrupt'), 'restore')).toMatch(/damaged/);
     expect(backupErrorText(new Error('boom'), 'backup')).toBe('Something went wrong — nothing was changed');
     expect(backupErrorText(null, 'backup')).toBe('Something went wrong — nothing was changed');
+  });
+  it('B4-45: while backing up, the line under the bar says to keep the app open until it finishes', () => {
+    expect(keepOpenText('backup')).toBe('Keep the app open until the backup finishes');
+    expect(keepOpenText('restore')).toBe('Keep this screen open.');
   });
   it('steps and size', () => {
     expect(stepText('packing')).toBe('Backing up…');
