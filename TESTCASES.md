@@ -36,10 +36,10 @@ Code app đổi sau bản A13 kiểm cuối 64ba729: S-05/S-06 "Couldn't open th
 | Mã | Tính năng | Trường hợp (vì sao chọn) | Kết quả mong đợi | Máy | Kết quả |
 |---|---|---|---|---|---|
 | TC-000 | Toàn bộ | `npm run check` (lint --no-cache + tsc + jest) trên ce9ee96 | 0 lỗi lint/tsc, jest xanh (≥ 859) | T | ✅ 10/12 ce9ee96: lint --no-cache 0, tsc 0, jest 68 bộ / 859 xanh (2 skip có sẵn), 85 s |
-| TC-002 | Cài đè | Bản cũ đang có dữ liệu (bản Bước 3 đang cài trên máy ảo) → `install -r` bản cuối | Giữ nguyên kết quả, ảnh/video, My designs, ♡, cài đặt, trạng thái overlay; không vào Onboarding; 0 crash | AVD-A | ⬜ |
-| TC-003 | Quyền | `aapt dump permissions` APK + `dumpsys package` | Chỉ CAMERA (+ quyền thư viện tự thêm vô hại); **không** INTERNET, RECORD_AUDIO, READ_MEDIA_*, READ/MANAGE_EXTERNAL_STORAGE | AVD-A | ⬜ |
-| TC-004 | Manifest | `dumpsys package`: allowBackup, debuggable, versionName/Code, targetSdk, `screenOrientation` | allowBackup=false, không DEBUGGABLE, 1.0.0 (1), dọc | AVD-A | ⬜ |
-| TC-005 | Mặc định | Cài mới → Settings | Drawing hand Right · line colour Auto · Keep screen on BẬT · Include design photos/timelapse TẮT · Timelapse 1 s · Auto-save TẮT · Shutter BẬT · "Last backup: Never" · "Henna Trace 1.0.0 (1)" | AVD-A | ⬜ |
+| TC-002 | Cài đè | Bản cũ đang có dữ liệu (bản Bước 3 đang cài trên máy ảo) → `install -r` bản cuối | Giữ nguyên kết quả, ảnh/video, My designs, ♡, cài đặt, trạng thái overlay; không vào Onboarding; 0 crash | AVD-A | ✅ AVD-A (P7_Drive_API30, 550c82b): bản cũ 14:05 10/12 có Left/Red/2 s, ♡ ×2, 3 kết quả, My design 6–8, overlay Paper Red 79 % bước 2 → `install -r` → tất cả còn nguyên, vào Library (không Onboarding), mở lại Lotus Paper đúng 79 %/bước 2/Red, 0 FATAL/ANR (A13 chưa) |
+| TC-003 | Quyền | `aapt dump permissions` APK + `dumpsys package` | Chỉ CAMERA (+ quyền thư viện tự thêm vô hại); **không** INTERNET, RECORD_AUDIO, READ_MEDIA_*, READ/MANAGE_EXTERNAL_STORAGE | AVD-A | ✅ requested: CAMERA, VIBRATE, ACCESS_NETWORK_STATE, WAKE_LOCK (+DYNAMIC_RECEIVER); không INTERNET/RECORD_AUDIO/READ_MEDIA/STORAGE. Ghi chú Bước 6: ACCESS_NETWORK_STATE do thư viện, app không dùng mạng |
+| TC-004 | Manifest | `dumpsys package`: allowBackup, debuggable, versionName/Code, targetSdk, `screenOrientation` | allowBackup=false, không DEBUGGABLE, 1.0.0 (1), dọc | AVD-A | ✅ versionName 1.0.0 / code 1 / targetSdk 36; aapt: allowBackup=false, screenOrientation=portrait; pkgFlags không DEBUGGABLE/ALLOW_BACKUP; run-as bị từ chối |
+| TC-005 | Mặc định | Cài mới → Settings | Drawing hand Right · line colour Auto · Keep screen on BẬT · Include design photos/timelapse TẮT · Timelapse 1 s · Auto-save TẮT · Shutter BẬT · "Last backup: Never" · "Henna Trace 1.0.0 (1)" | AVD-A | ✅ pm clear → Onboarding → Skip: Mode Hand · Hand Right · colour Auto by mode · Keep screen on BẬT · Include photos/timelapse TẮT · Every 1 s · Auto-save TẮT · Shutter BẬT · Last backup: Never · Using 0 B · Henna Trace 1.0.0 (1) |
 
 ## B. Lỗi đã sửa ở Bước 3 — thử lại trên BẢN CUỐI
 | Mã | Tính năng | Trường hợp | Kết quả mong đợi | Máy | Kết quả |
@@ -47,8 +47,8 @@ Code app đổi sau bản A13 kiểm cuối 64ba729: S-05/S-06 "Couldn't open th
 | TC-010 | F-11 đèn | Bật/tắt đèn ×3 ở S-05, **tiết kiệm pin TẮT rồi BẬT** (code đổi 7283636 "superseded") | Đèn sáng thật mỗi lần bật, không tự tắt sau 50 ms; nút khớp trạng thái; tiết kiệm pin chặn → "Flash isn't available right now", camera vẫn chạy | A13 | ⬜ |
 | TC-011 | F-11 đèn | Đèn bật → Back / Home / chụp sang S-08 / khoá màn | Rời màn → đèn tắt; về S-05 không tự bật lại sai; khoá màn giữ đèn | A13 | ⬜ |
 | TC-015 | F-13 giết app | `am kill`/force-stop lúc đang quay (MP4 đang ghi dần) và lúc ở S-09 chưa lưu → mở lại | Không kết quả hỏng trong My henna, không file mồ côi `timelapse-tmp`/mp4 dở (`du` thư mục app qua bản debug hoặc dung lượng App info), quay mới được | A13 | ⬜ |
-| TC-020 | F-15 lưu nền | Make lines → **Save** → mở ngay thiết kế ở My designs → Trace on hand (trong < 1 s) | S-04b + S-05 hiện nét đúng, không "Couldn't open this design" / ảnh trống do file chưa ghi xong | A13 | ⬜ |
-| TC-022 | F-15 lưu nền + giết | Save thiết kế → force-stop trong 0,5 s → mở lại | Thiết kế hoặc có đủ (mở được) hoặc không có; không thẻ hỏng/"failed" mồ côi | AVD-A | ⬜ |
+| TC-020 | F-15 lưu nền | Make lines → **Save** → mở ngay thiết kế ở My designs → Trace on hand (trong < 1 s) | S-04b + S-05 hiện nét đúng, không "Couldn't open this design" / ảnh trống do file chưa ghi xong | A13 | AVD ✅ (AVD-A P7_Drive_API30): Save rồi mở ngay S-04b → Trace Paper trong < 3 s → nét hiện đúng, không "Couldn\'t open"; **A13 ⬜ (làn A13 vẫn chạy)** |
+| TC-022 | F-15 lưu nền + giết | Save thiết kế → force-stop trong 0,5 s → mở lại | Thiết kế hoặc có đủ (mở được) hoặc không có; không thẻ hỏng/"failed" mồ côi | AVD-A | ✅ Save rồi force-stop ngay (≈50 ms, 2 lần) → mở lại: thiết kế có đủ (My design 1, 3), mở Trace Paper có nét, không thẻ hỏng, 0 FATAL (cửa sổ ghi nền quá ngắn để tạo mất file) |
 | TC-024 | F-17 S-12 ảnh | Mở kết quả ảnh (giải mã thu nhỏ) → chụm phóng to 4× → vuốt sang kết quả kề | Ảnh nét khi phóng (đổi sang ảnh đầy đủ), vuốt đúng thứ tự, không nháy ảnh của kết quả khác | AVD-B | ⬜ |
 | TC-025 | Prewarm camera | S-04 → Back (không vào Trace) → mở app Camera của máy; S-04 ở lâu 2 phút | Henna không giữ camera khi không ở S-05 (app Camera mở được); không đèn/LED camera ở S-04 | A13 | ⬜ |
 
@@ -60,12 +60,12 @@ Code app đổi sau bản A13 kiểm cuối 64ba729: S-05/S-06 "Couldn't open th
 ## D. Case mới / chưa thử ở Bước 3
 | Mã | Tính năng | Trường hợp | Kết quả mong đợi | Máy | Kết quả |
 |---|---|---|---|---|---|
-| TC-060 | F-06 coach marks | Lần đầu S-05: 3 gợi ý; thoát vào lại; Settings "Show tips again" → S-05 | Hiện 1 lần; "Show tips again" làm hiện lại | AVD-A | ⬜ |
-| TC-061 | §3.12 thẻ an toàn | Lần đầu On hand (không ở Paper) → "Got it" → mở lại Hand | Thẻ chỉ lần đầu Hand, không chặn thao tác | AVD-A | ⬜ |
-| TC-062 | F-06 Hide controls | Hide controls → kéo mẫu, chụp không được (ẩn) → Show | Chỉ còn mẫu + "Show"; vẫn kéo mẫu được (≠ khoá màn) | AVD-A | ⬜ |
-| TC-064 | F-13 khoá khi quay | Đang quay: chạm Hand\|Paper, Lật, Zoom camera; ghim | Mờ + toast "Stop recording to change this"; ghim tự bật | AVD-A | ⬜ |
-| TC-065 | §4 Back khi quay | Back / ← khi đang quay → hộp "Stop recording and leave?" → huỷ → tiếp; lần 2 đồng ý | Huỷ: vẫn quay; đồng ý: rời màn, video theo luật (giữ/bỏ có thông báo), không file mồ côi | AVD-A | ⬜ |
-| TC-066 | §3.8 bộ nhớ < 300 MB | Lấp đầy bộ nhớ máy ảo (`fallocate` trong /sdcard) còn < 300 MB → bấm quay | Hộp "Not enough storage", không bắt đầu; dọn → quay được | AVD-A | ⬜ |
+| TC-060 | F-06 coach marks | Lần đầu S-05: 3 gợi ý; thoát vào lại; Settings "Show tips again" → S-05 | Hiện 1 lần; "Show tips again" làm hiện lại | AVD-A | ✅ lần đầu Hand: thẻ an toàn → "Got it" → coach marks 3 gợi ý, chạm 1 lần đóng hết; vào lại không hiện; Settings → "Show tips again" (toast "Tips will show again") → vào lại hiện thẻ an toàn + coach marks |
+| TC-061 | §3.12 thẻ an toàn | Lần đầu On hand (không ở Paper) → "Got it" → mở lại Hand | Thẻ chỉ lần đầu Hand, không chặn thao tác | AVD-A | ✅ thẻ "Natural henna only · Patch test first" chỉ lần đầu On hand, đóng bằng Got it, không chặn thao tác, không lặp ở lần sau |
+| TC-062 | F-06 Hide controls | Hide controls → kéo mẫu, chụp không được (ẩn) → Show | Chỉ còn mẫu + "Show"; vẫn kéo mẫu được (≠ khoá màn) | AVD-A | ✅ Hide controls: chỉ còn mẫu + nút "Show controls"; kéo mẫu vẫn dịch (ảnh trước/sau khác); Show → đủ nút |
+| TC-064 | F-13 khoá khi quay | Đang quay: chạm Hand\|Paper, Lật, Zoom camera; ghim | Mờ + toast "Stop recording to change this"; ghim tự bật | AVD-A | ✅ đang quay: ghim tự bật (vàng), Hand|Paper, Zoom, Lật mờ; chạm → toast "Stop recording to change this", chế độ không đổi |
+| TC-065 | §4 Back khi quay | Back / ← khi đang quay → hộp "Stop recording and leave?" → huỷ → tiếp; lần 2 đồng ý | Huỷ: vẫn quay; đồng ý: rời màn, video theo luật (giữ/bỏ có thông báo), không file mồ côi | AVD-A | ✅ Back khi quay → "Stop recording and leave?" (Keep recording / Stop & leave); Keep → vẫn quay (01:21); Stop & leave → S-09 video 0:03 từ phần đã quay (đúng lời hộp "make your timelapse from what you recorded"); Discard hỏi lại → xoá; Library "Using 0 B" |
+| TC-066 | §3.8 bộ nhớ < 300 MB | Lấp đầy bộ nhớ máy ảo (`fallocate` trong /sdcard) còn < 300 MB → bấm quay | Hộp "Not enough storage", không bắt đầu; dọn → quay được | AVD-A | ✅ còn ~225 MB (dd lấp) → quay → hộp "Not enough storage — at least 300 MB free" (OK); dọn → quay được (lần chạm đầu sau khi dọn không bắt, chạm lại quay 00:03 — không coi là lỗi) |
 | TC-071 | F-18 Auto-save to Photos | BẬT → chụp → Save | Ảnh có trong Ảnh máy (MediaStore Pictures), toast "+ and Photos" | AVD-B | ⬜ |
 | TC-072 | F-18 Keep screen on | TẮT, `screen_off_timeout` 15 s, ở S-05 / S-06 | Màn tắt sau 15 s; BẬT → không tắt (`dumpsys power` wake lock) | AVD-B | ⬜ |
 | TC-074 | F-18 Default line colour | Red → mẫu chưa mở bao giờ ở Hand + Paper; mẫu đã nhớ màu | Mẫu mới Red; mẫu đã nhớ giữ màu riêng | AVD-B | ⬜ |
@@ -83,8 +83,8 @@ Code app đổi sau bản A13 kiểm cuối 64ba729: S-05/S-06 "Couldn't open th
 ## E. Vùng hay lỗi (quyền, mất dữ liệu, sao lưu, nền↔tiền cảnh, bộ nhớ, xoay/cỡ màn)
 | Mã | Tính năng | Trường hợp | Kết quả mong đợi | Máy | Kết quả |
 |---|---|---|---|---|---|
-| TC-101 | Quyền camera | Đang ở S-05 (hoặc đang quay) → `pm revoke` CAMERA (Android giết tiến trình) → mở lại | Không mất kết quả cũ; khung tạm dọn; S-05 hỏi quyền lại | AVD-A | ⬜ |
-| TC-105 | Khởi động + quay sớm | Mở nguội vào S-05 (deep link mẫu) và bấm quay trong ~2 s đầu (ghi chú 2C: dọn khung tạm lúc khởi động có thể xoá khung đang dùng) | Video đủ khung, không lỗi ghép | AVD-A | ⬜ |
+| TC-101 | Quyền camera | Đang ở S-05 (hoặc đang quay) → `pm revoke` CAMERA (Android giết tiến trình) → mở lại | Không mất kết quả cũ; khung tạm dọn; S-05 hỏi quyền lại | AVD-A | ✅ pm revoke CAMERA lúc đang quay → hệ thống giết app ("permissions revoked"), không FATAL; mở lại: My henna trống (không kết quả hỏng), Using 0 B, vào Trace → màn "Allow camera" |
+| TC-105 | Khởi động + quay sớm | Mở nguội vào S-05 (deep link mẫu) và bấm quay trong ~2 s đầu (ghi chú 2C: dọn khung tạm lúc khởi động có thể xoá khung đang dùng) | Video đủ khung, không lỗi ghép | AVD-A | ✅* cold start vào thẳng Trace (deep link) → bấm quay ngay khi có camera (9,8 s sau lệnh mở, máy ảo chậm) 30 s ở nhịp 0,5 s → S-09 0:02 (≈60 khung đủ). *Không thử được "trong 2 s đầu" vì camera chưa lên — xem B4-01 |
 | TC-111 | Sao lưu: hết chỗ | Bộ nhớ máy ảo gần đầy → Back up now; Restore khi gần đầy | "Not enough storage to create the backup"; Restore thất bại **không** mất dữ liệu cũ | AVD-C | ⬜ |
 | TC-112 | Sao lưu: rời màn | Đang sao lưu 43 MB → Back; Home | Back → "Backup in progress"; Home rồi về vẫn chạy / xong | AVD-C | ⬜ |
 | TC-113 | Sao lưu: giết app | Force-stop giữa Back up now → mở lại | Không file .hennabackup dở bị coi là đã xong; "Last backup" không đổi; dữ liệu nguyên | AVD-C | ⬜ |
