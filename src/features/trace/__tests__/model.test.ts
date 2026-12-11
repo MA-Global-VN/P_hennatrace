@@ -251,6 +251,16 @@ describe('steps and layout', () => {
     expect(compactControls(800)).toBe(false);
   });
 
+  it('B4-40: a tall screen still goes compact when the full column would reach into the bottom controls', () => {
+    // landscape tablet 1280×800 dp: column 86 + 7 × 56 + 48 = 526, bottom controls start at 496 (measured)
+    expect(compactControls(800, { columnBottom: 526, bottomTop: 496 })).toBe(true);
+    // room to spare (portrait tablet / tall phone)
+    expect(compactControls(1280, { columnBottom: 526, bottomTop: 980 })).toBe(false);
+    // 8 dp margin
+    expect(compactControls(800, { columnBottom: 530, bottomTop: 537 })).toBe(true);
+    expect(compactControls(800, { columnBottom: 529, bottomTop: 537 })).toBe(false);
+  });
+
   it('safety card first (On hand, once), then the coach marks, never over a permission screen or while recording', () => {
     expect(tipsToShow({ mode: 'hand', seen: [], cameraReady: true, recording: false })).toBe('safety');
     expect(tipsToShow({ mode: 'paper', seen: [], cameraReady: true, recording: false })).toBe('coach');
