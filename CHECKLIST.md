@@ -84,7 +84,7 @@
 - [x] Toàn bộ test xanh + cài chạy trên máy thật → gộp `dev` → `main`; nhắc Phương tạo khoá upload Android · 10/12: jest 859 xanh, lint/tsc 0; A13 kiểm cuối 64ba729 ✅; Phương chốt đóng Bước 3, iOS (làn I, MA-Global-VN Public) chạy tiếp song song Bước 4; đã nhắc khoá upload
 
 ## Bước 4 — Test toàn bộ (chỉ ghi lỗi)
-- [ ] Viết TESTCASES.md (chọn case theo rủi ro)
+- [x] Viết TESTCASES.md (chọn case theo rủi ro) · 11/12: 47 case theo rủi ro (chỉ chưa thử Bước 3 + nguy cơ cao; bỏ TalkBack), mỗi case 1 máy: AVD-A 13 · AVD-B 13 · AVD-C 9 · A13 6 · iOS 5; BUGS.md B4-xx theo làn
 - [ ] Chạy hết case (4A jest + máy ảo · 4B A13 · iOS CI) → BUGS.md
 
 ## Bước 5 — Sửa lỗi
