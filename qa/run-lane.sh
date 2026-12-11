@@ -162,7 +162,7 @@ for FLOW in $(ls "$DIR"/*.yaml | sort); do
     continue
   fi
   # a late system "Open in …?" prompt stays over the app after the failed run: cancel it first (best effort)
-  run_capped 90 "$OUT/$NAME.dismiss.log" env PATH="$PWD/qa/xcrun-shim:$PATH" maestro --device "$UDID" test "$PWD/qa/maestro/_common/dismiss-open-dialog.yaml" || true
+  run_capped 90 "$OUT/$NAME.dismiss.log" env PATH="$PWD/qa/xcrun-shim:$PATH" maestro --device "$UDID" test "$PWD/qa/helpers/dismiss-open-dialog.yaml" || true
   echo "::group::$LANE · maestro $NAME (retry)"
   run_flow "$FLOW" "$NAME" "$OUT/$NAME/retry"
   CODE=$?
