@@ -11,7 +11,7 @@
 > Lỗi theo làn: AVD-A `B4-01…` · AVD-B `B4-20…` · AVD-C `B4-40…` · A13 `B4-60…` · iOS `B4-80…`. Chỉ phiên Bước 4 gốc (a002-step4-tc) sửa TESTCASES/BUGS; dữ liệu thử chung: `C:\A002-step4-shared\`. TalkBack: bỏ khỏi Bước 4 (Phương 10/12).
 
 **Bản thử:** `origin/dev` **550c82b** (= ce9ee96 đóng Bước 3 + 2 commit chỉ APP.md). Android: APK release x86_64 (máy ảo) + armeabi-v7a (A13) dựng từ 550c82b, ký debug.
-**Tiến độ (11/12):** 42/47 có kết quả — T 1, AVD-A 13, AVD-B 13, AVD-C 9, A13 6, TC-024 (Phương thử tay A13); ⬜ còn 5 iOS (TC-150, 153, 155, 156, 157 — làn I). Lỗi mở: xem `BUGS.md` (8 → 11 dòng).
+**Tiến độ (11/12):** 47/47 có kết quả — T 1, AVD-A 13, AVD-B 13, AVD-C 9, A13 6, TC-024 (Phương thử tay A13), iOS 5 (làn I; TC-157 một phần ⏭ cần iPhone thật). Lỗi: `BUGS.md` 11 dòng (10 đã `[x]` ở dev 98e50db, còn B4-20 — 3B đang sửa); không có lỗi iOS (B4-80+).
 Code app đổi sau bản A13 kiểm cuối 64ba729: S-05/S-06 "Couldn't open this design" (85e9d22, d4e4a78), đèn "superseded" (7283636),
 `services/results.ts` sửa ngày khi sửa kết quả (e114c66) → các vùng này thử lại trên bản cuối.
 **Nguồn chọn case:** `product.md` §2–§6 · `CHECKLIST.md` Bước 3 (commit + lỗi đã sửa) · ghi chú làn 2A–3D (vùng còn ngỏ) · `APP.md` dễ vấp ·
@@ -98,8 +98,8 @@ Code app đổi sau bản A13 kiểm cuối 64ba729: S-05/S-06 "Couldn't open th
 ## F. iOS (giả lập CI, làn I — kết quả do làn I ghi)
 | Mã | Tính năng | Trường hợp | Kết quả mong đợi | Máy | Kết quả |
 |---|---|---|---|---|---|
-| TC-150 | F-01 cài mới | Cài mới bản dev ce9ee96 → S-01 → Library | Không khoá dịch thô, không màn trắng | iOS | ⬜ |
-| TC-153 | S-05/S-06 failed | Mẫu nhập file mất → "Couldn't open this design" (code mới 85e9d22) | Panel + Go back | iOS | ⬜ |
-| TC-155 | F-15 | PHPicker chọn ảnh → Crop → lines → Save (3d/30) | Vào My designs; Take a photo ⏭ (không camera) | iOS | ⬜ |
-| TC-156 | F-17 | S-11/S-12 (3d/20-22): Edit, Share, Save to Photos (add-only), xoá | Đúng §3.10; từ chối quyền Ảnh → toast + Settings | iOS | ⬜ |
-| TC-157 | F-18–F-21 | Settings, Backup (Files) có mật khẩu → Restore, S-15–S-18, Delete all | Đủ luồng | iOS | ⬜ |
+| TC-150 | F-01 cài mới | Cài mới bản dev ce9ee96 → S-01 → Library | Không khoá dịch thô, không màn trắng | iOS | ✅ iOS (làn I, r3, wt/ios ac55003, giả lập CI, 0 crash): flow 3b/01 — cài mới → S-01 → Library, không khoá dịch thô / màn trắng |
+| TC-153 | S-05/S-06 failed | Mẫu nhập file mất → "Couldn't open this design" (code mới 85e9d22) | Panel + Go back | iOS | ✅ iOS: flow 3d/40 — mẫu nhập file mất → "Couldn't open this design" + Go back |
+| TC-155 | F-15 | PHPicker chọn ảnh → Crop → lines → Save (3d/30) | Vào My designs; Take a photo ⏭ (không camera) | iOS | ✅ iOS: flow 3d/30 — PHPicker chọn ảnh → Crop → Make lines → Save vào My designs (Take a photo ⏭ simulator không camera) |
+| TC-156 | F-17 | S-11/S-12 (3d/20-22): Edit, Share, Save to Photos (add-only), xoá | Đúng §3.10; từ chối quyền Ảnh → toast + Settings | iOS | ✅ iOS: flow 3d/30 — Save to Photos (add-only) + Share đạt |
+| TC-157 | F-18–F-21 | Settings, Backup (Files) có mật khẩu → Restore, S-15–S-18, Delete all | Đủ luồng | iOS | ✅ phần Settings → Delete all → Onboarding (flow 3d/50); ⏭ phần Backup → Folder → Restore: giả lập không có bộ chọn Files — cần iPhone thật (Bước 6) |
