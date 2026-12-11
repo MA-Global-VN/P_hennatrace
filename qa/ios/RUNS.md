@@ -40,4 +40,9 @@ Repo chạy: MA-Global-VN/P_hennatrace (Public). Lượt dev = push `qa-ios/dev`
      sau 15 s chờ; hộp nằm đè app, `launchApp` lại không gỡ được → retry và flow kế tiếp trượt ngay ở assert đầu (cascade).
   2. 3d/30-actions: bấm "Back up now" không mở sheet (ảnh a4 vẫn màn Backup, "Last backup: Never") → `to-share` không có; retry đạt.
 - Sửa (wt/ios, r5): 3b/02, 03 và 3c/10-setup: `retry` { bấm "Open" tùy chọn + chờ màn đích } ×3; 3d/30: `retry` { bấm back-up-now + chờ `to-share` } ×2;
-  run-lane.sh: trước khi chạy lại flow, bấm Cancel hộp "Open in…" còn sót (`qa/maestro/_common/dismiss-open-dialog.yaml`).
+  run-lane.sh: trước khi chạy lại flow, bấm Cancel hộp "Open in…" còn sót (`qa/helpers/dismiss-open-dialog.yaml`).
+
+### r5 — run 48720064556 (wt/ios 491b045, 2026-12-11, đủ 4 làn) — **XANH**
+- Thời gian: build 5 phút (cache trúng) · 2d 9 · 3b 15 · 3c 32 · 3d 31 phút · tổng ~32 phút · crash 0.
+- 2d ✅ 1/1 · 3b ✅ 3/3 · 3c ✅ 8/8 (openurl 1 lần exit 143, shim thử lại đạt) · 3d ✅ 8/8, 0 retry; chỉ ⚠ 31-backup-folder.soft (giới hạn giả lập, cần máy thật iOS).
+- Ghi chú: làn "_common" xuất hiện ở r5 vì thư mục helper nằm trong qa/maestro (làn rỗng, xanh); đã chuyển sang qa/helpers (8c0d8e6).
