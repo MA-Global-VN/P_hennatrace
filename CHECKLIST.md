@@ -93,7 +93,7 @@
 
 ## Bước 6 — Kiểm cuối & dựng file cài: Android `.aab` và iPhone `.ipa` làm TÁCH RIÊNG
 **Chung**
-- [ ] Giả lập người dùng thật trên máy (chữ 100 %), xem giao diện từng màn
+- [ ] **6.1** Giả lập người dùng thật, CHỈ 1 LƯỢT chức năng chính trên **bản cuối đã gộp vào `main`** (Phương 11/12): Android = bản release dựng từ `main` trên A13 (chữ 100 %) · iOS = CI chạy trên `main` (qa-ios). Luồng chính: Onboarding → Library (tìm/lọc) → mẫu → Trace (overlay, cử chỉ, bước, khoá màn, đèn) → chụp → lưu (S-08) → My henna → timelapse → Import ảnh → nét → Settings → Sao lưu/Khôi phục → Delete all. Không chạy lại case ✅ cũ; lỗi mới ghi BUGS.md
 
 **Android — file `.aab`**
 - [ ] Dọn cờ trace/profiler/log chẩn đoán (`__DEV__`), versionCode/versionName, targetSdk, quyền (CAMERA; không INTERNET / RECORD_AUDIO)
