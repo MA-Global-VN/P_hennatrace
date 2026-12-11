@@ -2,7 +2,19 @@
 
 Repo chạy: MA-Global-VN/P_hennatrace (Public). Lượt dev = push `qa-ios/dev` (build 1 lần + matrix 2d/3b/3c/3d + summary).
 
-### r2 — sửa từ r1 (wt/ios)
+### r2 — run 48692645546 (qa-ios/dev bdb3886, 2026-12-11)
+- Thời gian: build 6 phút (cache trúng) → 2d 11 ❌ · 3b 17 ✅ · 3c 35 ✅ · 3d 43 ❌ · summary ❌. Crash 0 cả 4 làn.
+- 3b ✅ · 3c ✅ 8/8 flow, 0 retry (shim cứu 1 lần openurl treo ở 10-setup).
+- 2d ❌ chỉ vì `check.sh`: flow selftest đạt ("2D self-test: done"), nhưng clearState cài lại app → container dữ liệu đổi,
+  check.sh tìm báo cáo ở container cũ. Sửa 94b19cc: lấy lại $DATA trước pre.sh / check.sh.
+- 3d ❌: (1) 10-setup: openurl trả exit 60 (shim r2 chỉ thử lại 143/1), rồi lần chạy lại thấy "Sample data is already loaded" → fail.
+  Sửa ac55003: shim thử lại mọi mã lỗi, 10-setup nhận "OK|already loaded". (2) 30-actions lần 1: bấm Save to Photos không có alert/toast
+  trong 20 s, chạy lại đạt (⚠ retry passed) → tap + chờ nay nằm trong retry. (3) 31-backup-folder.soft ⚠: "Backing up… 35%" CHỈ là
+  chỗ giữ chỗ lúc app chờ `Directory.pickDirectoryAsync` (BackupScreen: busy ngay, tiến độ 'packing' = 0,35 khi chưa có byte);
+  picker Files không hiện trên giả lập CI (Files app có cài) → giới hạn giả lập, cần máy thật, không phải app treo.
+- Kế tiếp: dispatch 2d,3d trên wt/ios ac55003 (run 48699872756).
+
+### Sửa sau r1 (wt/ios bdb3886)
 - Sửa hạ tầng: `qa/xcrun-shim/xcrun` (maestro chạy với shim đầu PATH: `simctl openurl` tối đa 40 s × 3 lần, log `openurl.log`);
   FAIL-applog bỏ chatter XCTest + thêm process Document*/fileproviderd, 10 phút; `env.txt` (có app Files không);
   flow `*.soft.yaml` được phép lỗi (⚠ warning); 3D Files folder picker tách sang `31-backup-folder.soft.yaml`.
