@@ -3,7 +3,7 @@
 > Brief tĩnh của app. **≤ 60 dòng, không ghi lịch sử** (lịch sử ở git + `memory/sessions/`).
 > Tiến độ: `CHECKLIST.md` · Kế hoạch phase + phiên con: `PLAN.md` · Tính năng: `product.md` · Test: `TESTCASES.md` · Lỗi: `BUGS.md`.
 
-**Đang ở:** Bước 3 sắp đóng (10/12) — đã tick F-01…F-21 + lỗi lớn; còn: Take a photo hiện ảnh ≤ 1 s (3D), mở nguội ≤ 2 s (3B, A13 2,2 s), nhãn 0:00, quét chuỗi chưa dịch, gộp main. iOS làn dev qa-ios/dev chạy mỗi lần gộp
+**Đang ở:** Bước 5 (11/12) — sửa 10 lỗi Bước 4 (BUGS.md: 3C màn ngang/đèn, 3B B4-20 configChanges, 3D B4-21/44/45; B4-01 không sửa); iOS làn I chạy song song (còn 5 case Bước 4). Sau đó chạy lại case lỗi → gộp dev → main → Bước 6
 
 ## Brief
 - **Mã app / thư mục:** `A002-henna` → `apps/A002-henna/` (dùng lại số A002 của A002-vigon đã xoá — Phương cho phép 8/12)
@@ -40,6 +40,7 @@
 - `patches/` vá expo + expo-modules-core (S-07 phục hồi ảnh khi Android tắt app) — kiểm lại khi nâng Expo; dựng với "-Pkotlin.incremental=false" sau khi sửa Kotlin trong node_modules.
 - Route `app/dev/*` chỉ khi __DEV__/EXPO_PUBLIC_DEV_BENCH; guard Stack.Protected redirectTo /onboarding.
 - Thư mục chính `apps/A002-henna` đứng trên nhánh `dev` (Phương xem bằng SourceTree, 10/12); worktree integ để detached, điều phối push `HEAD:dev`. Dựng xong luôn trả `git checkout dev && git pull --ff-only origin dev`.
+- Khoá upload Android: Phương tạo 10/12 tại `D:\Keys\hennatrace-upload.jks`, alias `hennatrace-upload` (mật khẩu Phương giữ, KHÔNG vào repo).
 - Dựng bản bench (EXPO_PUBLIC_DEV_BENCH/PERF_MARKS) để lại bundle bench ở `android/app/build/generated/assets` — bản thường/store phải xoá thư mục đó trước (Gradle không thấy biến đổi).
 - useFocusEffect cleanup phải deps ổn định (lỗi đèn tắt sau 50 ms).
 - iOS QA chạy ở repo cá nhân `phamphuongphuongnd/A002-qa-ios` (nhánh `qa-ios/<làn>`), KHÔNG ở repo tổ chức; ảnh Maestro 2.x phải dùng `--test-output-dir`.

@@ -18,7 +18,9 @@ Repo chạy: MA-Global-VN/P_hennatrace (Public). Lượt dev = push `qa-ios/dev`
 - Sửa hạ tầng: `qa/xcrun-shim/xcrun` (maestro chạy với shim đầu PATH: `simctl openurl` tối đa 40 s × 3 lần, log `openurl.log`);
   FAIL-applog bỏ chatter XCTest + thêm process Document*/fileproviderd, 10 phút; `env.txt` (có app Files không);
   flow `*.soft.yaml` được phép lỗi (⚠ warning); 3D Files folder picker tách sang `31-backup-folder.soft.yaml`.
-- Kết quả: (điền khi chạy xong)
+- Kết quả (r3, run 48699872756, wt/ios ac55003, 2026-12-11): **2d ✅ · 3d ✅ · summary ✅**, crash 0. Build 02:39–03:21 (42 phút, cache trượt vì QA đổi hash nguồn), 2d 13 phút, 3d 35 phút.
+  - 2d: 10-selftest ⚠ retry passed (lần 1 assert "Camera access: .*" trượt dù màn đã hiện "not-determined" → chờ UI, lần 2 đạt); check.sh đạt.
+  - 3d: 8/8 flow đạt, 0 retry, openurl.log 37 lần đều "try 1 exit 0"; 31-backup-folder.soft ⚠ (giới hạn giả lập, như dự kiến); flow mới 40-design-failed (TC-153) và 50-delete-all (TC-157) đạt.
 
 ### r1 — run 48515280981 (qa-ios/dev 9eacca7, 2026-12-10)
 - Thời gian: build 09:30–09:58 (28 phút, cache trượt) → làn song song 10:03: 2d 14 phút ❌ · 3b 21 phút ✅ · 3c 31 phút ❌ · 3d 34 phút ❌ · summary ❌. Crash 0 cả 4 làn.

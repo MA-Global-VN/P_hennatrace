@@ -108,8 +108,29 @@ describe('gesture feel (2D only)', () => {
 });
 
 describe('matrices', () => {
-  it('scale 1 = 80 % of the view width (domain displaySize)', () => {
+  it('scale 1 = fits in 80 % of the view (domain displaySize)', () => {
     expect(pixelsPerUnit(view, design, 1) * design.width).toBeCloseTo(domain.displaySize(view, design, 1).width);
+  });
+  it('B4-41: same as the domain on landscape / tall / odd views and designs', () => {
+    const views = [
+      { width: 1280, height: 800 },
+      { width: 800, height: 1280 },
+      { width: 360, height: 640 },
+      { width: 2560, height: 400 },
+      { width: 320, height: 0 },
+    ];
+    const designs = [
+      { width: 500, height: 500 },
+      { width: 300, height: 600 },
+      { width: 900, height: 200 },
+      { width: 1, height: 1000 },
+    ];
+    for (const v of views)
+      for (const d of designs)
+        for (const s of [0.2, 1, 3.7]) {
+          expect(pixelsPerUnit(v, d, s) * d.width).toBeCloseTo(domain.displaySize(v, d, s).width);
+          if (v.height > 0) expect(pixelsPerUnit(v, d, 1) * d.height).toBeLessThanOrEqual(v.height * 0.8 + 1e-9);
+        }
   });
   it('maps the design centre to (x, y)', () => {
     const t = { x: 123, y: 456, scale: 2, rotation: 37, flipH: true };

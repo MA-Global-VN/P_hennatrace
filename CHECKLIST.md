@@ -81,11 +81,11 @@
 - [x] Lỗi (3A quét i18n): S-05/S-06 design tự nhập đọc lỗi (`failed`) → không báo gì → hiện "Couldn't open this design" + quay lại — 3C · 3C 85e9d22 + d4e4a78 (file mất → Skia kẹt loading mãi: kiểm tồn tại + giới hạn 10 s) gộp dev; máy ảo (JS production ec75a3e+): file hỏng / file xoá → S-05 Paper/Hand + S-06 "Couldn't open this design" + Go back ✅, design lành bình thường, 0 FATAL
 - [x] Trước đóng: cài mới bản release A13 (khoá dịch thô, màn trắng), biên thời gian, test "backup cũ", chữ 100–200 % · ✅ phần xong: cài mới release A13 (e1352f4) → Onboarding; chữ 100/200 % A13 + API 37 ổn; "backup cũ": định dạng 2 không mở định dạng 1 — chấp nhận (chưa phát hành) · còn: quét khoá dịch thô (chuỗi i18n chưa dịch) trên bản cuối, biên thời gian · 10/12: khoá dịch thô ✅ test tĩnh 3A keys.test.ts + A13 64ba729 cài mới ~45 màn/trạng thái 0 khoá thô, 0 lỗi JS; biên thời gian ✅ 2C e114c66 69 test 6 múi giờ (sửa 1 lỗi đồng hồ lùi)
 - [x] Phương thử vẽ thật trên tay + trên giấy (A13) — 10/12 release e1352f4 ✅ mẫu đứng yên, dễ theo; thanh Detail Less↔More đổi nét ✅
-- [ ] Toàn bộ test xanh + cài chạy trên máy thật → gộp `dev` → `main`; nhắc Phương tạo khoá upload Android
+- [x] Toàn bộ test xanh + cài chạy trên máy thật → gộp `dev` → `main`; nhắc Phương tạo khoá upload Android · 10/12: jest 859 xanh, lint/tsc 0; A13 kiểm cuối 64ba729 ✅; Phương chốt đóng Bước 3, iOS (làn I, MA-Global-VN Public) chạy tiếp song song Bước 4; đã nhắc khoá upload
 
 ## Bước 4 — Test toàn bộ (chỉ ghi lỗi)
-- [ ] Viết TESTCASES.md (chọn case theo rủi ro)
-- [ ] Chạy hết case (4A jest + máy ảo · 4B A13 · iOS CI) → BUGS.md
+- [x] Viết TESTCASES.md (chọn case theo rủi ro) · 11/12: 47 case theo rủi ro (chỉ chưa thử Bước 3 + nguy cơ cao; bỏ TalkBack), mỗi case 1 máy: AVD-A 13 · AVD-B 13 · AVD-C 9 · A13 6 · iOS 5; BUGS.md B4-xx theo làn
+- [x] Chạy hết case (4A jest + máy ảo · 4B A13 · iOS CI) → BUGS.md · 11/12: 42/47 case có kết quả (Android xong: AVD-A 13, AVD-B 13, AVD-C 9, A13 7 + jest); 5 case iOS (TC-150/153/155/156/157) do làn I chạy SONG SONG Bước 5 · BUGS.md 11 lỗi (0 🔴, 4 🟠) → Bước 5
 
 ## Bước 5 — Sửa lỗi
 - [ ] Sửa hết BUGS.md (tick trong BUGS.md) — Android trước, iOS sau

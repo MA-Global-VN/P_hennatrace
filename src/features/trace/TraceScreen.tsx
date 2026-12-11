@@ -71,6 +71,11 @@ function previewPath(id: number): string {
 type Dialog = null | 'storage' | 'leave' | 'cancelMaking' | 'discardFailed' | 'limit';
 
 const BTN = 56; // 48 dp button + 8 gap
+const BTN_SIZE = 48;
+/** The bottom controls' see-through fade on top (styles.bottom paddingTop): touches there go to what is under it. */
+const BOTTOM_FADE = 40;
+/** Bottom controls' height before onLayout measures it (slider + step row + capture row, phone). */
+const BOTTOM_GUESS = 260;
 
 function plain(uri: string) {
   return uri.startsWith('file://') ? decodeURI(uri.slice(7)) : uri;
@@ -144,6 +149,7 @@ export function TraceScreen() {
   const [palette, setPalette] = useState(false);
   const [menu, setMenu] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
+  const [bottomH, setBottomH] = useState<number | null>(null);
   const [focus, setFocus] = useState<{ x: number; y: number; locked: boolean } | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
   /** S-08 open: `uri` null while the photo is still being taken (the sheet opens on the shutter tap, §3.6 ≤ 1 s). */
@@ -459,9 +465,15 @@ export function TraceScreen() {
   };
 
   // ---------------------------------------------------------------- layout
-  const compact = compactControls(win.height);
   const barBottom = insets.top + 62;
   const colTop = barBottom;
+  // B4-40: the full column (torch + zoom + 5) must end above the bottom controls, or its last buttons sit under them
+  // (landscape tablet 1280×800: the lock button half covered) — otherwise the compact column.
+  const fullCount = (caps?.hasTorch ? 1 : 0) + (caps && caps.zoomPresets.length > 1 ? 1 : 0) + 5;
+  const compact = compactControls(win.height, {
+    columnBottom: colTop + BTN * fullCount + BTN_SIZE,
+    bottomTop: win.height - (bottomH ?? BOTTOM_GUESS) + BOTTOM_FADE,
+  });
   const colItems = [
     ...(compact ? ['hide'] : [...(caps?.hasTorch ? ['torch'] : []), ...(caps && caps.zoomPresets.length > 1 ? ['zoom'] : [])]),
     'flip',
@@ -596,6 +608,10 @@ export function TraceScreen() {
             />
           ) : null}
           <View
+            testID="trace-bottom"
+            // box-none: its fade and the gaps between rows never swallow a touch meant for a button under it (B4-40)
+            pointerEvents="box-none"
+            onLayout={(e) => setBottomH(Math.round(e.nativeEvent.layout.height))}
             style={[styles.bottom, { paddingBottom: insets.bottom + 14, experimental_backgroundImage: 'linear-gradient(rgba(0,0,0,0), rgba(0,0,0,0.55) 38%)' }]}
           >
             <OpacitySlider
@@ -780,6 +796,7 @@ function LastThumb() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#0E0A07' },
   center: { alignItems: 'center', justifyContent: 'center' },
-  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 40, paddingHorizontal: 12, gap: 8, zIndex: 4 },
+  // zIndex 3: under the right column (4) where they would ever meet (B4-40)
+  bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: BOTTOM_FADE, paddingHorizontal: 12, gap: 8, zIndex: 3 },
   show: { position: 'absolute', right: 12, opacity: 0.75, zIndex: 4 },
 });

@@ -16,7 +16,7 @@ import { Button, ConfirmDialog, Icon, IconButton, ListGroup, ListRow, Note, Prog
 
 import { dayLabel } from '../results/labels';
 import { AppBar, COLUMN_MAX, Page } from './AppBar';
-import { aboutText, backupErrorText, isWrongPassword, progressOf, STEP_PROGRESS, stepText } from './backupText';
+import { aboutText, backupErrorText, isWrongPassword, keepOpenText, progressOf, STEP_PROGRESS, stepText } from './backupText';
 
 type Ask =
   | null
@@ -217,8 +217,8 @@ export function BackupScreen() {
               value={pct !== null && step !== 'restoring' ? pct : STEP_PROGRESS[step ?? (mode === 'restore' ? 'reading' : 'packing')]}
               accessibilityLabel={step ? stepText(step) : undefined}
             />
-            <Txt variant="bodySm" color="inkMuted">
-              {t('settings:s14.keepOpen')}
+            <Txt variant="bodySm" color="inkMuted" testID="backup-keep-open">
+              {keepOpenText(mode ?? 'backup')}
             </Txt>
           </View>
         ) : (
