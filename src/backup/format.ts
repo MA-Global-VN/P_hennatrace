@@ -67,6 +67,10 @@ export class BackupError extends Error {
   }
 }
 
+/** An OS / SQLite error that means the phone is full (ENOSPC from a file copy, SQLITE_FULL from the database). */
+export const looksLikeNoSpace = (e: unknown): boolean =>
+  /ENOSPC|no space left|SQLITE_FULL|disk is full|not enough (storage|space)/i.test(String((e as Error | null)?.message ?? e));
+
 export type Rng = (length: number) => Uint8Array;
 
 export interface BackupKey {

@@ -76,6 +76,7 @@
       "restoring": "Restoring…"
     },
     "keepOpen": "Keep this screen open.",
+    "keepAppOpen": "Keep the app open until the backup finishes",
     "inProgress": "Backup in progress",
     "restoreInProgress": "Restore in progress",
     "saved": "Backup saved",
