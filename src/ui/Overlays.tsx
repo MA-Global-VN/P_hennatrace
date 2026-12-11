@@ -3,7 +3,6 @@ import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from '
 import {
   Animated,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -19,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '@/i18n';
 import { cellBasis, useTheme } from '@/theme';
 
+import { AppModal } from './AppModal';
 import { Button, IconButton } from './Button';
 import { formSheetMaxHeight, sheetRoom, useKeyboardOverlap, useRevealFocused } from './keyboard';
 import { Txt } from './Txt';
@@ -73,11 +73,11 @@ export function DialogCard({ title, body, cancelLabel, confirmLabel, destructive
 export function ConfirmDialog({ visible, ...card }: DialogCardProps & { visible: boolean }) {
   const { colors } = useTheme();
   return (
-    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={card.busy ? undefined : card.onCancel}>
+    <AppModal visible={visible} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={card.busy ? undefined : card.onCancel}>
       <DialogLayer scrim={colors.scrim} onCancel={card.busy ? undefined : card.onCancel}>
         <DialogCard {...card} />
       </DialogLayer>
-    </Modal>
+    </AppModal>
   );
 }
 
@@ -262,7 +262,7 @@ export function Sheet({
   const foot = footer ? <SheetFooter style={{ paddingBottom: room.compact ? 8 : room.paddingBottom - 12 }}>{footer}</SheetFooter> : null;
 
   return (
-    <Modal visible={visible} transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={requestClose}>
+    <AppModal visible={visible} transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={requestClose}>
       <GestureHandlerRootView style={{ flex: 1 }}>
         <View ref={root} onLayout={keyboard.onLayout} style={[styles.bottom, { paddingBottom: room.keyboardSpace }]}>
           <Animated.View
@@ -318,7 +318,7 @@ export function Sheet({
           ) : null}
         </View>
       </GestureHandlerRootView>
-    </Modal>
+    </AppModal>
   );
 }
 

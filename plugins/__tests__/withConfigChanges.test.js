@@ -2,7 +2,7 @@
 /* B4-20: MainActivity handles font size and display size changes itself instead of being recreated. */
 const { AndroidConfig } = require('expo/config-plugins');
 const withConfigChanges = require('../withConfigChanges');
-const { addConfigChanges, addRelayout, MARK } = withConfigChanges;
+const { addConfigChanges } = withConfigChanges;
 
 const EXPO_DEFAULT =
   'keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode|smallestScreenSize|assetsPaths|locale|layoutDirection';
@@ -47,35 +47,5 @@ describe('withConfigChanges', () => {
     const result = await mod({ modResults: manifest, modRequest: { platform: 'android' } });
     const activity = AndroidConfig.Manifest.getMainActivityOrThrow(result.modResults);
     expect(activity.$['android:configChanges']).toBe(`${EXPO_DEFAULT}|fontScale|density`);
-  });
-
-  const KT = `package com.mandaglobalvn.hennatrace
-
-import android.os.Bundle
-
-class MainActivity : ReactActivity() {
-  override fun getMainComponentName(): String = "main"
-
-  override fun invokeDefaultOnBackPressed() {
-    super.invokeDefaultOnBackPressed()
-  }
-}
-`;
-
-  it('adds onConfigurationChanged inside the class, after the existing members', () => {
-    const out = addRelayout(KT, 'kt');
-    expect(out).toContain(MARK);
-    expect(out).toContain('override fun onConfigurationChanged(newConfig: android.content.res.Configuration)');
-    expect(out).toContain('requestReactRootLayout(window.decorView)');
-    expect(out.indexOf('invokeDefaultOnBackPressed')).toBeLessThan(out.indexOf('onConfigurationChanged'));
-    // Still one class: the file ends with the class's closing brace.
-    expect(out.trimEnd().endsWith('}')).toBe(true);
-    expect(out.match(/\bclass MainActivity\b/g)).toHaveLength(1);
-  });
-
-  it('relayout is idempotent (prebuild runs again) and refuses Java', () => {
-    const once = addRelayout(KT, 'kt');
-    expect(addRelayout(once, 'kt')).toBe(once);
-    expect(() => addRelayout('class MainActivity {}', 'java')).toThrow(/Kotlin/);
   });
 });

@@ -6,7 +6,7 @@
 import { File } from 'expo-file-system';
 import { Image } from 'expo-image';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { localDate } from '@/domain/dates';
@@ -16,7 +16,7 @@ import type { DesignRef } from '@/routes';
 import { ResultForm } from '@/features/results/ResultForm';
 import { useForSuggestions, useSettings } from '@/services/app';
 import { useTheme } from '@/theme';
-import { Button, haptics, Icon, Sheet, Txt } from '@/ui';
+import { AppModal, Button, haptics, Icon, Sheet, Txt } from '@/ui';
 
 import { saveButtonsLayout } from './model';
 import { saveCapture, type SaveMessage } from './saveFlow';
@@ -185,14 +185,14 @@ export function SaveResultSheet({
 function PhotoZoom({ uri, visible, onClose }: { uri: string; visible: boolean; onClose: () => void }) {
   const insets = useSafeAreaInsets();
   return (
-    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
+    <AppModal visible={visible} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
       <Pressable style={styles.zoomBg} onPress={onClose} accessibilityRole="button" accessibilityLabel={t('trace:s08.closeZoom')}>
         <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="contain" />
         <View style={[styles.zoomClose, { top: insets.top + 8 }]}>
           <Icon name="close" size={24} color="#FFFFFF" />
         </View>
       </Pressable>
-    </Modal>
+    </AppModal>
   );
 }
 

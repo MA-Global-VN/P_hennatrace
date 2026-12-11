@@ -3,7 +3,7 @@
  * "Discard changes?". Save → updateResult; field errors stay on the form. Saved once (savingRef, A006 B-70).
  */
 import { useRef, useState, type ComponentRef } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { draftChanged, type ResultDraft, type ResultFieldError } from '@/domain/results';
@@ -12,7 +12,7 @@ import { t } from '@/i18n';
 import { appDeps, useForSuggestions } from '@/services/app';
 import { updateResult } from '@/services/results';
 import { useTheme } from '@/theme';
-import { DiscardDialog, TextButton, showToast } from '@/ui';
+import { AppModal, DiscardDialog, TextButton, showToast } from '@/ui';
 
 import { AppBar } from '../settings/AppBar';
 import { ResultForm } from './ResultForm';
@@ -52,7 +52,7 @@ export function EditResultModal({ result, onClose }: { result: ResultRow; onClos
   };
 
   return (
-    <Modal visible animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={close}>
+    <AppModal visible animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={close}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={[styles.root, { backgroundColor: colors.paper }]}>
         <AppBar left="close" onLeft={close} title={t('results:s12.editTitle')} right={<TextButton label={t('common:actions.save')} onPress={save} testID="edit-save" />} />
         <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 24 }]}>
@@ -68,7 +68,7 @@ export function EditResultModal({ result, onClose }: { result: ResultRow; onClos
         </ScrollView>
         <DiscardDialog visible={asking} onKeep={() => setAsking(false)} onDiscard={() => (setAsking(false), onClose())} />
       </KeyboardAvoidingView>
-    </Modal>
+    </AppModal>
   );
 }
 
