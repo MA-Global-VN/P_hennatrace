@@ -2,7 +2,6 @@
  * Henna Trace UI kit (mockup design/hennatrace-v1, classes `ht-*` of components/bundle.css). Colours from `useTheme()`
  * only, never the database. Import from `@/ui`. See README.md.
  */
-export { AppModal } from './AppModal';
 export { AppRoot } from './AppRoot';
 export { Button, ButtonRow, DISABLED_OPACITY, IconButton, TextButton, buttonLook } from './Button';
 export type { ButtonVariant, IconButtonTone } from './Button';

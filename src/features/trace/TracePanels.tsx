@@ -3,13 +3,13 @@
  * card, coach marks, the "⋯" menu, and the "Making your timelapse… 42 %" / "Couldn't make the video" screen (S-09).
  */
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { t } from '@/i18n';
 import { useTheme } from '@/theme';
-import { AppModal, Button, EmptyState, Icon, Txt, type IconName } from '@/ui';
+import { Button, EmptyState, Icon, Txt, type IconName } from '@/ui';
 
 import { leftMinutes } from './model';
 import { TRACE_TEXT_MAX } from './TraceControls';
@@ -189,7 +189,7 @@ export interface MenuItem {
 export function TraceMenu({ visible, items, top, onClose }: { visible: boolean; items: MenuItem[]; top: number; onClose: () => void }) {
   const { colors, radius, shadows } = useTheme();
   return (
-    <AppModal visible={visible} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessible={false} />
       <View accessibilityRole="menu" style={[styles.menu, { top, backgroundColor: colors.paperRaised, borderRadius: radius.lg, boxShadow: shadows.sheet }]}>
         {items.map((it) => (
@@ -210,7 +210,7 @@ export function TraceMenu({ visible, items, top, onClose }: { visible: boolean; 
           </Pressable>
         ))}
       </View>
-    </AppModal>
+    </Modal>
   );
 }
 

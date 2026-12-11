@@ -1,9 +1,9 @@
 import { useCallback, useState, type ComponentRef } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { t } from '@/i18n';
 import { FONT_FAMILY, useTheme } from '@/theme';
-import { AppModal, Icon, Txt, type IconName } from '@/ui';
+import { Icon, Txt, type IconName } from '@/ui';
 
 export interface MenuItem {
   key: string;
@@ -51,7 +51,7 @@ function MenuModal({ items, x, y, h, onClose }: { items: MenuItem[]; x: number; 
   const below = y + h + 4;
   const top = below + height > win.height - 24 ? Math.max(24, y - height - 4) : below;
   return (
-    <AppModal visible transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
+    <Modal visible transparent animationType="fade" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel={t('common:ui.close')} importantForAccessibility="no" accessible={false} />
       <View accessibilityViewIsModal style={[styles.menu, { left, top, width, backgroundColor: colors.paperRaised, borderRadius: radius.lg, boxShadow: shadows.sheet }]}>
         {items.map((it) => {
@@ -80,7 +80,7 @@ function MenuModal({ items, x, y, h, onClose }: { items: MenuItem[]; x: number; 
           );
         })}
       </View>
-    </AppModal>
+    </Modal>
   );
 }
 

@@ -1,19 +1,20 @@
 /**
- * B4-20: MainActivity also handles font size (fontScale) and display size (density) changes itself.
+ * B4-20: MainActivity handles font size (fontScale) changes itself.
  *
- * Expo's template lists keyboard|…|locale|layoutDirection but not fontScale or density. Changing the system font size
- * or display size while the app is open then recreated the Activity: React Native started again on Library, and an
- * unsaved S-08 result (photo + note) was lost.
+ * Expo's template lists keyboard|…|locale|layoutDirection but not fontScale. Changing the system font size while the
+ * app is open then recreated the Activity: React Native started again on Library, and an unsaved S-08 result
+ * (photo + note) was lost. With fontScale in android:configChanges the Activity stays; React Native updates its font
+ * scale and useWindowDimensions().fontScale re-renders (layout already follows (width, fontScale) at run time,
+ * src/theme/textScale.ts). Checked on an emulator at font 200 %: S-08 keeps photo + note.
  *
- * With both flags the Activity stays; React Native picks the new values up on its own (window dimensions / fontScale
- * update → useWindowDimensions re-renders, text is measured with the new scale; the app root already lays out right).
- * Layout already follows (width, fontScale) at run time (src/theme/textScale.ts).
- * One exception, in JS: a <Modal> that is open during a density change keeps its old dp size (pixel size unchanged →
- * no onSizeChanged → Fabric never gets the new size). src/ui/AppModal.tsx remounts it on a density change.
+ * `density` (Display size) is NOT added on purpose (Phương / coordinator 11/12): React Native 0.88 does not refresh its
+ * display metrics or the JS window dimensions on a density-only change, so an open Modal (S-08 sheet) kept its old dp
+ * width (411 dp) and the screen was drawn wrongly. Without the flag a Display size change recreates the Activity as
+ * before — rare, and nothing already saved is lost.
  */
 const { AndroidConfig, withAndroidManifest } = require('expo/config-plugins');
 
-const ADD = ['fontScale', 'density'];
+const ADD = ['fontScale'];
 
 function addConfigChanges(value) {
   const have = (value || '').split('|').filter(Boolean);
