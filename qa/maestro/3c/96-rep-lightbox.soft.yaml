@@ -1,0 +1,49 @@
+appId: com.mandaglobalvn.hennatrace
+name: 3c-rep-lightbox-6
+---
+# Repeat probe (coordinator 11/12): fresh install + onboarding, then open S-05 and tap "Use Lightbox instead" at once.
+# *.soft: a failed run is only a warning (no retry) → "warnings" in summary.txt = how many of the 8 taps did not navigate.
+# Run with QA_FLOWS "9*": every flow starts from a new install. pre-tap screenshot r6-pre shows anything covering the button.
+- launchApp:
+    clearState: true
+- waitForAnimationToEnd:
+    timeout: 20000
+- retry:
+    maxRetries: 2
+    commands:
+      - openLink: hennatrace://dev/qa3c?auto=1
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn:
+          text: "Open"
+          optional: true
+          waitToSettleTimeoutMs: 1000
+      - extendedWaitUntil:
+          visible:
+            id: "qa3c-ready"
+          timeout: 25000
+- launchApp
+- waitForAnimationToEnd:
+    timeout: 20000
+- retry:
+    maxRetries: 2
+    commands:
+      - openLink: hennatrace://trace?design=catalog:palm-lotus-01&mode=hand
+- tapOn:
+    text: "Open"
+    optional: true
+    waitToSettleTimeoutMs: 1000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: r6-pre
+- tapOn:
+    id: "perm-lightbox"
+    waitToSettleTimeoutMs: 1000
+- takeScreenshot: r6-tap1s
+- waitForAnimationToEnd:
+    timeout: 8000
+- extendedWaitUntil:
+    notVisible: "Camera is off"
+    timeout: 15000
+- takeScreenshot: r6-ok
