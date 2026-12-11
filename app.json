@@ -100,6 +100,7 @@
         }
       ],
       "./plugins/withSplashNoHandover",
+      "./plugins/withConfigChanges",
       [
         "expo-font",
         {
