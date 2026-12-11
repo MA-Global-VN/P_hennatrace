@@ -29,10 +29,12 @@ name: 3c-trace-dark
 - takeScreenshot: s05-b-nocamera-dark
 - tapOn:
     id: "perm-lightbox"
-    optional: true
     waitToSettleTimeoutMs: 1000
 - waitForAnimationToEnd:
     timeout: 8000
+- extendedWaitUntil:  # S-05 → S-06 must really happen (no optional: a dead button must turn the lane red)
+    notVisible: "Camera is off"
+    timeout: 15000
 - takeScreenshot: s06-a-dark
 - tapOn:
     id: "intro-ok"
