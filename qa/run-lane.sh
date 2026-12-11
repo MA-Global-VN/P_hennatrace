@@ -11,6 +11,8 @@
 #     --test-output-dir) + its debug output; every PNG is also copied flat to <out>/png/.
 #   - a flow that fails is run ONCE more (output in <out>/<flow>/retry/): passing then → ⚠ "retry passed" (a warning
 #     in summary.txt, the lane stays green); failing again → ❌. The screen at the first failure is kept (FAIL-*).
+#   - a flow named *.soft.yaml may fail: a ⚠ warning in summary.txt, no retry, the lane stays green.
+#   - maestro runs with qa/xcrun-shim first in PATH: `simctl openurl` capped at 40 s x 3 tries (log: <out>/openurl.log).
 #   - optional qa/maestro/<lane>/check.sh last (env UDID, BUNDLE, DATA, OUT): the lane's own checks of what the app wrote.
 #   - <out>/summary.txt: one line (+ warnings). The simulator is deleted afterwards (the next lane starts clean).
 #   - Maestro's per-flow copy of the whole simulator log (device-simulator.log, 70–240 MB each — A001 r2) is deleted:
@@ -78,7 +80,7 @@ wanted() {
 run_flow() {
   local code
   mkdir -p "$3"
-  run_capped "${FLOW_TIMEOUT:-900}" "$3/maestro.log" maestro --device "$UDID" test --test-output-dir "$3" --debug-output "$3/debug" "$1"
+  run_capped "${FLOW_TIMEOUT:-900}" "$3/maestro.log" env PATH="$PWD/qa/xcrun-shim:$PATH" QA_SHIM_LOG="$OUT/openurl.log" maestro --device "$UDID" test --test-output-dir "$3" --debug-output "$3/debug" "$1"
   code=$?
   if [ "$code" = "142" ]; then
     echo "::error::$LANE: maestro flow timed out after ${FLOW_TIMEOUT:-900} s: $2"
@@ -96,8 +98,10 @@ fail_capture() {
   python3 -I qa/hierarchy-texts.py "$d/$t-hierarchy.json" > "$d/$t-texts.txt" 2>&1 || true
   head -40 "$d/$t-texts.txt"
   # The app's own log lines of the last 3 minutes (JS console + native), small: device-simulator.log is 100+ MB.
-  run_capped 120 "$d/$t-applog.txt" xcrun simctl spawn "$UDID" log show --last 3m --style compact --predicate "process == \"$EXE\"" >/dev/null 2>&1 || true
-  tail -60 "$d/$t-applog.txt"
+  # Without the XCTest / xpc chatter of Maestro's driver (it filled all 400 lines in run 48515280981), plus the
+  # document-picker and file-provider processes (the Files folder picker); 10 minutes, info + debug.
+  run_capped 120 "$d/$t-applog.txt" xcrun simctl spawn "$UDID" log show --last 10m --info --debug --style compact --predicate "(process == \"$EXE\" AND NOT subsystem BEGINSWITH \"com.apple.dt\" AND NOT subsystem == \"com.apple.xpc\") OR process CONTAINS \"Document\" OR process == \"fileproviderd\"" >/dev/null 2>&1 || true
+  tail -60 "$d/$t-applog.txt" | cut -c1-300
 }
 
 LANE="$1"; OUT="$2"; DIR="qa/maestro/$LANE"
@@ -116,6 +120,7 @@ xcrun simctl boot "$UDID"
 run_capped 600 "$OUT/boot.log" xcrun simctl bootstatus "$UDID" -b || echo "::warning::$LANE: bootstatus did not finish"
 run_capped 300 "$OUT/install.log" xcrun simctl install "$UDID" "$APP" || { echo "::error::$LANE: install failed"; xcrun simctl delete "$UDID"; exit 1; }
 DATA=$(xcrun simctl get_app_container "$UDID" "$BUNDLE" data)
+{ echo "Files app installed: $(xcrun simctl listapps "$UDID" 2>/dev/null | grep -c com.apple.DocumentsApp)"; xcrun simctl list runtimes | grep -i ios | tail -1; } > "$OUT/env.txt" 2>&1 || true
 START=$(date +%s)
 FAILS=0; RETRIED=0; RAN=0
 if [ -f "$DIR/prepare.sh" ]; then
@@ -128,6 +133,12 @@ for FLOW in $(ls "$DIR"/*.yaml | sort); do
   NAME=$(basename "$FLOW" .yaml)
   if ! wanted "$NAME"; then echo "$LANE: $NAME skipped (QA_FLOWS=$QA_FLOWS)"; continue; fi
   RAN=$((RAN+1))
+  # <flow>.pre.sh: set the app's data up for this flow (env UDID, BUNDLE, DATA); a failure fails the flow.
+  DATA=$(xcrun simctl get_app_container "$UDID" "$BUNDLE" data 2>/dev/null || echo "$DATA")
+  PRE="$DIR/$NAME.pre.sh"
+  if [ -f "$PRE" ]; then
+    run_capped 120 "$OUT/$NAME.pre.log" env UDID="$UDID" BUNDLE="$BUNDLE" DATA="$DATA" bash "$PRE" || { FAILS=$((FAILS+1)); echo "::error::$LANE: $NAME.pre.sh failed"; continue; }
+  fi
   case "$NAME" in *.dark) LOOK=dark; SIZE=large ;; *.xxxl) LOOK=light; SIZE=accessibility-extra-extra-extra-large ;; *) LOOK=light; SIZE=large ;; esac
   xcrun simctl ui "$UDID" appearance "$LOOK"; xcrun simctl ui "$UDID" content_size "$SIZE"
   echo "::group::$LANE · maestro $NAME ($LOOK, $SIZE)"
@@ -136,12 +147,22 @@ for FLOW in $(ls "$DIR"/*.yaml | sort); do
   CODE=$?
   echo "::endgroup::"
   [ "$CODE" = "0" ] && continue
+  case "$NAME" in
+    *.soft|*.soft.*)
+      # A known limit of the simulator (e.g. the Files folder picker never shows): only a warning, no retry.
+      echo "::warning::$LANE: soft flow failed: $NAME (exit $CODE)"
+      echo "⚠ soft flow failed: $NAME (simulator limit?, see $NAME/FAIL-*)" >> "$OUT/warnings.txt"
+      fail_capture "$OUT/$NAME" FAIL
+      continue ;;
+  esac
   echo "::warning::$LANE: maestro flow failed: $NAME (exit $CODE) — the screen is kept, running it once more"
   fail_capture "$OUT/$NAME" FAIL
   if [ "$(left)" -lt 300 ]; then
     FAILS=$((FAILS+1)); echo "::error::$LANE: maestro flow failed: $NAME (no time left to retry)"
     continue
   fi
+  # a late system "Open in …?" prompt stays over the app after the failed run: cancel it first (best effort)
+  run_capped 90 "$OUT/$NAME.dismiss.log" env PATH="$PWD/qa/xcrun-shim:$PATH" maestro --device "$UDID" test "$PWD/qa/helpers/dismiss-open-dialog.yaml" || true
   echo "::group::$LANE · maestro $NAME (retry)"
   run_flow "$FLOW" "$NAME" "$OUT/$NAME/retry"
   CODE=$?
@@ -155,6 +176,8 @@ for FLOW in $(ls "$DIR"/*.yaml | sort); do
   fi
 done
 xcrun simctl ui "$UDID" appearance light; xcrun simctl ui "$UDID" content_size large
+# A flow with clearState (2d) reinstalls the app: its data container is a new folder — look it up again.
+DATA=$(xcrun simctl get_app_container "$UDID" "$BUNDLE" data 2>/dev/null || echo "$DATA")
 if [ -f "$DIR/check.sh" ]; then
   run_capped 300 "$OUT/check.log" env UDID="$UDID" BUNDLE="$BUNDLE" DATA="$DATA" OUT="$OUT" QA_FLOWS="${QA_FLOWS:-}" bash "$DIR/check.sh"     || { FAILS=$((FAILS+1)); echo "::error::$LANE check.sh failed"; }
 fi
