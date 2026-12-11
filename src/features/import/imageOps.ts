@@ -3,6 +3,7 @@
  * iOS PHPicker), the camera ("Take a photo", camera permission asked here), and expo-image-manipulator for
  * shrink ≤ 2,048 px, rotate 90° and crop. Every result is a JPEG in the cache.
  */
+import { File, FileMode, type FileHandle } from 'expo-file-system';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { Platform } from 'react-native';
@@ -12,6 +13,7 @@ import { MAX_IMAGE_EDGE } from '@/domain/userDesigns';
 import { clearArtCache } from '@/features/browse/art';
 
 import { fastDecodeBound, shrinkTo } from './crop';
+import { imageFileComplete } from './imageIntact';
 
 export interface Picked {
   uri: string;
@@ -64,24 +66,68 @@ async function previewOf(a: { uri: string; width: number; height: number }): Pro
   return { uri: out.uri, width: out.width, height: out.height };
 }
 
+/**
+ * B4-21: false only for a JPEG / PNG cut short (the decoder takes it and fills the rest black). A file this cannot
+ * read is left to the decoder (true).
+ */
+async function wholeFile(uri: string): Promise<boolean> {
+  let h: FileHandle | null = null;
+  try {
+    const handle = (h = new File(uri).open(FileMode.ReadOnly));
+    const t0 = Date.now();
+    const ok = await imageFileComplete({
+      size: handle.size ?? 0,
+      read: (offset, length) => {
+        handle.offset = offset;
+        return handle.readBytes(length);
+      },
+    });
+    console.log(`[import] file ${ok ? 'whole' : 'CUT SHORT'} (${handle.size} bytes, checked in ${Date.now() - t0} ms)`);
+    return ok;
+  } catch {
+    return true;
+  } finally {
+    try {
+      h?.close();
+    } catch {
+      // already closed
+    }
+  }
+}
+
+/** Best effort: the JPEGs made for a picture that turned out cut short. */
+function dropOutputs(...made: (Promise<Picked> | null)[]) {
+  for (const p of made) void p?.then((img) => new File(img.uri).delete(), () => undefined).catch(() => undefined);
+}
+
 async function fromResult(r: ImagePicker.ImagePickerResult): Promise<PickOutcome> {
   if (r.canceled || !r.assets?.length) return { ok: false, reason: 'cancelled' };
   const a = r.assets[0]!;
   const t0 = Date.now();
+  // Checked alongside the decoding below; Crop opens only for a whole file.
+  const whole = wholeFile(a.uri);
   const big = a.width > 0 && a.height > 0 && Math.max(a.width, a.height) > MAX_IMAGE_EDGE;
   const preview = big ? previewOf(a) : null;
   const ready = normalize(a).then((img) => {
     console.log(`[import] normalised ${a.width}x${a.height} -> ${img.width}x${img.height} in ${Date.now() - t0} ms`);
     return img;
   });
+  ready.catch(() => {});
+  preview?.catch(() => {});
+  const cutShort = async () => {
+    if (await whole) return false;
+    dropOutputs(preview, ready);
+    return true;
+  };
+  const unreadable = { ok: false, reason: 'unreadable' } as const;
   // Picker sizes already follow the EXIF orientation (as the displayed image does); without them, wait for the JPEG.
   if (a.width > 0 && a.height > 0) {
-    ready.catch(() => {});
     const size = { width: a.width, height: a.height };
-    if (!preview) return { ok: true, image: { uri: a.uri, ...size }, ready };
+    if (!preview) return (await cutShort()) ? unreadable : { ok: true, image: { uri: a.uri, ...size }, ready };
     try {
       const p = await preview;
       console.log(`[import] preview ${p.width}x${p.height} in ${Date.now() - t0} ms`);
+      if (await cutShort()) return unreadable;
       return { ok: true, image: { uri: p.uri, ...size }, ready };
     } catch {
       // no preview: wait for the normalised JPEG below (never let the 50 MP original reach the screen)
@@ -89,9 +135,10 @@ async function fromResult(r: ImagePicker.ImagePickerResult): Promise<PickOutcome
   }
   try {
     const img = await ready;
+    if (await cutShort()) return unreadable;
     return { ok: true, image: img, ready: Promise.resolve(img) };
   } catch {
-    return { ok: false, reason: 'unreadable' };
+    return unreadable;
   }
 }
 

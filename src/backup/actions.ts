@@ -5,7 +5,9 @@
  */
 import { updateSettings } from '@/db/repos/settings';
 
+import { BackupError, looksLikeNoSpace } from './format';
 import {
+  SPACE_MARGIN,
   buildBackup,
   discardOpened,
   inspectBackup,
@@ -80,6 +82,26 @@ export function makeBackupActions(env: BackupEnv) {
     }
     return r;
   };
+  /**
+   * B4-44: a restore step failing with something other than a BackupError (the picker's cache copy, a folder move,
+   * the database) on a phone that is full, or that says so, is "Not enough storage to restore" — not "Something went
+   * wrong". Nothing was changed either way (every step undoes itself).
+   */
+  const spaceAware = async <T>(need: number, run: () => Promise<T>): Promise<T> => {
+    try {
+      return await run();
+    } catch (e) {
+      if (e instanceof BackupError) throw e;
+      let free = Infinity;
+      try {
+        free = env.files.freeBytes();
+      } catch {
+        // unknown: judge by the error alone
+      }
+      if (looksLikeNoSpace(e) || free < need + SPACE_MARGIN) throw new BackupError('no_space', String((e as Error)?.message ?? e));
+      throw e;
+    }
+  };
   const build = (opts: BackupOptions, onStep?: OnStep, onProgress?: OnProgress) =>
     timed(`backup made${opts.password ? ' (password)' : ''}`, (m: MadeBackup) => m.size, () => buildBackup(env, env.output, opts, onStep, onProgress));
   return {
@@ -126,20 +148,22 @@ export function makeBackupActions(env: BackupEnv) {
      * corrupt before asking for a password). null = cancelled.
      */
     async pickRestoreFile(): Promise<(PickedFile & { needsPassword: boolean }) | null> {
-      const file = await env.pickFile();
+      const file = await spaceAware(0, env.pickFile);
       if (!file) return null;
       return { ...file, ...(await inspectBackup(env.openInput(file.uri))) };
     },
 
     /** Step 2 (password when needed): read + fully checked, files staged; the phone's data not touched yet. */
     open: (file: PickedFile, password: string | null, onStep?: OnStep, onProgress?: OnProgress): Promise<OpenedBackup> =>
-      timed(`backup read${password ? ' (password)' : ''}`, (o: OpenedBackup) => o.bytes, () => openBackup(env, env.openInput(file.uri), password, onStep, onProgress)),
+      spaceAware(file.size, () =>
+        timed(`backup read${password ? ' (password)' : ''}`, (o: OpenedBackup) => o.bytes, () => openBackup(env, env.openInput(file.uri), password, onStep, onProgress)),
+      ),
 
     /** "Replace everything on this phone?" → No. */
     cancelRestore: () => discardOpened(env),
 
     /** Step 3, after "Replace everything on this phone?". */
-    restore: (opened: OpenedBackup, onStep?: OnStep): Promise<void> => restoreBackup(env, opened, onStep),
+    restore: (opened: OpenedBackup, onStep?: OnStep): Promise<void> => spaceAware(0, () => restoreBackup(env, opened, onStep)),
   };
 }
 

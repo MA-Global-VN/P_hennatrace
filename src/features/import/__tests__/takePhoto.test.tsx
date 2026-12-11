@@ -36,6 +36,27 @@ jest.mock('expo-image-picker', () => ({
 }));
 const mockManip = jest.fn();
 jest.mock('expo-image-manipulator', () => ({ ImageManipulator: { manipulate: (...a: unknown[]) => mockManip(...a) }, SaveFormat: { JPEG: 'jpeg' } }));
+// The picked file's bytes (B4-21 check); null = cannot be opened → left to the decoder.
+let mockFileBytes: Uint8Array | null = null;
+const mockDeleted: string[] = [];
+jest.mock('expo-file-system', () => ({
+  FileMode: { ReadOnly: 'r' },
+  File: class {
+    mockUri: string;
+    constructor(u: string) {
+      this.mockUri = u;
+    }
+    open() {
+      const bytes = mockFileBytes;
+      if (!bytes) throw new Error('no file');
+      const h = { size: bytes.length, offset: 0, readBytes: async (n: number) => bytes.slice(h.offset, h.offset + n), close: () => {} };
+      return h;
+    }
+    delete() {
+      mockDeleted.push(this.mockUri);
+    }
+  },
+}));
 const mockToast = jest.fn();
 jest.mock('@/ui/Toast', () => ({ ...jest.requireActual('@/ui/Toast'), showToast: (o: unknown) => mockToast(o) }));
 
@@ -73,6 +94,8 @@ beforeEach(() => {
   mockRequest.mockClear();
   mockLaunch.mockClear();
   mockToast.mockClear();
+  mockFileBytes = null;
+  mockDeleted.length = 0;
 });
 
 test('first time: explanation first; "Not now" asks nothing', async () => {
@@ -184,6 +207,35 @@ test('photo that cannot be normalised: back to Choose with the error', async () 
   await act(async () => {});
   expect(texts(root)).toContain('Couldn’t open this image');
   expect(showing(root, 'file:///cam/p.jpg')).toBe(false);
+});
+
+test('B4-21: a JPEG cut short never reaches Crop — Couldn’t open this image, and the copies made are deleted', async () => {
+  const whole = new Uint8Array(jest.requireActual<typeof import('fs')>('fs').readFileSync(`${__dirname}/fixtures/small.jpg`));
+  mockFileBytes = whole.slice(0, Math.floor(whole.length / 3));
+  mockPerm.granted = true;
+  mockRequest.mockResolvedValueOnce({ granted: true, canAskAgain: true });
+  mockLaunch.mockResolvedValueOnce(photo as never);
+  const finish = previewThenNormalised();
+  const root = await open();
+  await press(takeButton(root));
+  await act(async () => {
+    finish();
+  });
+  expect(texts(root)).toContain('Couldn’t open this image');
+  expect(texts(root)).not.toContain('Next');
+  expect(showing(root, PREVIEW)).toBe(false);
+  expect(mockDeleted.sort()).toEqual([NORMALISED, PREVIEW].sort());
+
+  // the same file whole: Crop as usual
+  mockFileBytes = whole;
+  mockDeleted.length = 0;
+  mockRequest.mockResolvedValueOnce({ granted: true, canAskAgain: true });
+  mockLaunch.mockResolvedValueOnce(photo as never);
+  previewThenNormalised();
+  const again = await open();
+  await press(takeButton(again));
+  expect(texts(again)).toContain('Next');
+  expect(mockDeleted).toEqual([]);
 });
 
 describe('memory before the system camera, Back inside S-07', () => {
